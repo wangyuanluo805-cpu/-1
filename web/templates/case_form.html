@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% if case %}编辑{% else %}新建{% endif %}案件 — 商标上报</title>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css">
+<style>
+.layout-2col { display: flex; gap: 20px; align-items: flex-start; }
+.layout-left { flex: 1; min-width: 0; }
+.layout-right { width: 320px; flex-shrink: 0; }
+.upload-card .upload-zone { min-height: 200px; display: flex; align-items: center; justify-content: center; }
+.upload-card .upload-preview { max-width: 100%; max-height: 240px; object-fit: contain; }
+</style>
+</head>
+<body class="bg-page min-h-screen" x-data="caseForm()" x-init="init({{ case|tojson }})">
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">案件列表</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+
+<div class="page-center">
+<div class="w-full" style="max-width:1100px">
+  <div x-show="saved" class="mb-4 px-4 py-2 rounded text-sm font-medium" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" x-text="saved"></div>
+
+  <form @submit.prevent="save()">
+    <div class="layout-2col">
+      <!-- 左侧：表单 -->
+      <div class="layout-left">
+        <div class="card mb-4">
+          <div class="card-header flex justify-between items-center">
+            <span>{% if case %}编辑{% else %}新建{% endif %}案件 · 申请人信息</span>
+            <span x-show="caseId" x-text="form.status==='confirmed'?'已确认':'草稿'"
+              :class="form.status==='confirmed'?'status-confirmed':'status-draft'"></span>
+          </div>
+          <div class="p-6 grid grid-cols-2 gap-4">
+            <div class="col-span-2">
+              <label class="form-label">案件编号</label>
+              <input type="text" x-model="form.case_no" class="form-input" required>
+            </div>
+            <div>
+              <label class="form-label">申请人名称 <span class="required">*</span></label>
+              <input type="text" x-model="form.applicant_name" class="form-input" required>
+            </div>
+            <div>
+              <label class="form-label">商标名称 <span class="required">*</span></label>
+              <input type="text" x-model="form.trademark_name" class="form-input" required @input="updateTrademarkDesc()">
+            </div>
+            <div class="col-span-2">
+              <label class="form-label">申请人地址 <span class="required">*</span></label>
+              <input type="text" x-model="form.applicant_address" class="form-input" required placeholder="省 + 市 + 区/县 + 街道/路 + 门牌号，如：吉林省长春市南关区XX路XX号">
+            </div>
+            <div>
+              <label class="form-label">注册类别 <span class="required">*</span></label>
+              <input type="number" x-model="form.category" min="1" max="45" class="form-input" required>
+            </div>
+            <div>
+              <label class="form-label">商标类型</label>
+              <select x-model="form.trademark_type" class="form-input">
+                <option value="普通">普通</option><option value="集体">集体</option><option value="证明">证明</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">申请人类型</label>
+              <select x-model="form.applicant_type" class="form-input">
+                <option value="企业">企业</option><option value="自然人">自然人</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">统一社会信用代码</label>
+              <input type="text" x-model="form.credit_code" maxlength="18" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">声音商标</label>
+              <select x-model="form.is_sound" class="form-input"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div>
+              <label class="form-label">三维商标</label>
+              <select x-model="form.is_3d" class="form-input"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div>
+              <label class="form-label">颜色组合商标</label>
+              <select x-model="form.is_color" class="form-input" @change="updateTrademarkDesc()"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div>
+              <label class="form-label">日期 <span class="required">*</span></label>
+              <input type="date" x-model="form.fill_date" class="form-input" required>
+            </div>
+            <div>
+              <label class="form-label">联系人</label>
+              <input type="text" x-model="form.contact_person" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">联系电话</label>
+              <input type="text" x-model="form.contact_phone" class="form-input">
+            </div>
+            <div class="col-span-2">
+              <label class="form-label">商标说明</label>
+              <textarea x-model="form.trademark_desc" rows="3" class="form-input" placeholder="按商标局要求填写商标构成要素"></textarea>
+              <p class="text-xs mt-1" style="color:#9ca3af">
+                <span x-show="!form.trademark_name">填写商标名称后自动生成模板并填入文本框</span>
+                <span x-show="form.trademark_name" x-text="templateHint"></span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-between">
+          <div class="flex gap-3">
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              <span x-show="!saving">保存</span><span x-show="saving">保存中...</span>
+            </button>
+            <a :href="caseId ? '/trademark/case/'+caseId+'/goods' : '#'"
+               x-show="caseId" class="btn btn-success">下一步：选择商品 &rarr;</a>
+          </div>
+          <a href="/trademark/" class="btn btn-outline btn-sm self-center">返回</a>
+        </div>
+      </div>
+
+      <!-- 右侧：商标图样 -->
+      <div class="layout-right">
+        <div class="card upload-card" x-show="caseId">
+          <div class="card-header">商标图样</div>
+          <div class="p-4">
+            <div class="upload-zone" :class="{ 'has-image': imageUrl }"
+                 @click="$refs.fileInput.click()"
+                 @dragover.prevent="$el.classList.add('dragover')"
+                 @dragleave.prevent="$el.classList.remove('dragover')"
+                 @drop.prevent="handleDrop($event)">
+              <template x-if="!imageUrl">
+                <div style="text-align:center">
+                  <p class="text-gray-500 text-sm">点击或拖拽上传商标图样</p>
+                  <p class="upload-hint">JPG / PNG，≤200KB<br>400×400~1500×1500px<br>纯白背景</p>
+                </div>
+              </template>
+              <template x-if="imageUrl">
+                <div style="text-align:center">
+                  <img :src="imageUrl" class="upload-preview" alt="商标图样预览">
+                  <p class="text-xs text-gray-500 mt-2">已上传 · 点击可替换</p>
+                </div>
+              </template>
+              <input type="file" x-ref="fileInput" class="hidden" accept=".jpg,.jpeg,.png" @change="uploadImage($event)">
+            </div>
+            <p x-show="uploadError" class="text-red text-xs mt-1" x-text="uploadError"></p>
+          </div>
+        </div>
+        <div class="card" x-show="!caseId" style="text-align:center">
+          <div class="card-header">商标图样</div>
+          <div class="p-6 text-gray-400 text-sm">请先保存案件基本信息<br>然后上传商标图样</div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function caseForm() {
+  return {
+    caseId: null, imageUrl: '', uploadError: '',
+    form: {case_no:'',applicant_name:'',applicant_address:'',trademark_name:'',category:'',trademark_type:'普通',is_sound:0,is_3d:0,is_color:0,trademark_desc:'',applicant_type:'企业',credit_code:'',contact_person:'',contact_phone:'',fill_date:'',status:'draft'},
+    saving: false, saved: '', templateHint: '',
+    init(data) {
+      if (data) {
+        this.caseId = data.id;
+        ['case_no','applicant_name','applicant_address','trademark_name','category','trademark_type','is_sound','is_3d','is_color','trademark_desc','applicant_type','credit_code','contact_person','contact_phone','fill_date','status','trademark_image'].forEach(f => { if (data[f] !== undefined) this.form[f] = data[f]; });
+        if (data.trademark_image) this.imageUrl = '/trademark/uploads/'+data.trademark_image;
+      } else {
+        this.form.case_no = '{{ case_no }}';
+        var saved = localStorage.getItem('trademark_draft');
+        if (saved) { try { var d=JSON.parse(saved); Object.assign(this.form, d); this.restoreHint='已恢复未保存的草稿'; setTimeout(()=>this.restoreHint='',3000); } catch(e){} }
+      }
+      this.updateTrademarkDesc();
+      var self = this;
+      setInterval(function() {
+        if (self.caseId) return;
+        localStorage.setItem('trademark_draft', JSON.stringify(self.form));
+      }, 5000);
+    },
+    updateTrademarkDesc() {
+      if (!this.form.trademark_name) {
+        this.templateHint = '填写商标名称后自动生成模板并填入文本框';
+        return;
+      }
+      var desc = '商标由中文\'' + this.form.trademark_name + '\'构成。';
+      if (this.imageUrl) desc += '图样为指定图形（见商标图样），';
+      if (this.form.is_color == '1' || this.form.is_color === 1) desc += '指定颜色。';
+      else desc += '不指定颜色。';
+      this.templateHint = desc;
+      if (!this.form.trademark_desc || this.form.trademark_desc === '') {
+        this.form.trademark_desc = desc;
+      }
+    },
+    async save() {
+      this.saving = true;
+      const payload = {...this.form}; if (this.caseId) payload.id = this.caseId;
+      const r = await fetch('/trademark/api/case', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const d = await r.json();
+      if (d.ok) { this.caseId = d.id; this.saved = '保存成功！'; localStorage.removeItem('trademark_draft'); setTimeout(() => this.saved = '', 2000); }
+      else { this.saved = '保存失败: '+(d.error||'未知错误'); setTimeout(()=>this.saved='',3000); }
+      this.saving = false;
+    },
+    async uploadImage(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      this.uploadError = '';
+      if (!/\.(jpg|jpeg|png)$/i.test(file.name)) { this.uploadError='仅支持 JPG / PNG 格式'; return; }
+      if (file.size > 200*1024) { this.uploadError='文件不能超过 200KB（当前 '+(file.size/1024).toFixed(0)+'KB）'; return; }
+      var fd = new FormData();
+      fd.append('file', file);
+      var r = await fetch('/trademark/api/case/'+this.caseId+'/upload-image', {method:'POST', body:fd});
+      var d = await r.json();
+      if (d.ok) { this.imageUrl = '/trademark/uploads/'+d.filename+'?t='+Date.now(); this.updateTrademarkDesc(); }
+      else { this.uploadError = d.error; }
+      e.target.value = '';
+    },
+    handleDrop(e) {
+      e.target.classList.remove('dragover');
+      var file = e.dataTransfer.files[0];
+      if (!file) return;
+      var dt = new DataTransfer();
+      dt.items.add(file);
+      this.$refs.fileInput.files = dt.files;
+      this.uploadImage({target: this.$refs.fileInput});
+    }
+  };
+}
+</script>
+</body>
+</html>

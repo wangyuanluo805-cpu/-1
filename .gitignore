@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Excel 输出
+*.xlsx
+!goods_database_new.xlsx
+!NCL12-2025_官方.xlsx
+!商标注册自动化工具.xlsx
+
+# 上传图片
+web/uploads/*
+!web/uploads/.gitkeep
+
+# 数据库
+*.db
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
