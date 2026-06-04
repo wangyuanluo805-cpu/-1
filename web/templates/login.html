@@ -8,39 +8,69 @@
 <link rel="stylesheet" href="/trademark/static/css/style.css">
 <style>
 .login-bg { background: linear-gradient(135deg, #f0f2f5 0%, #e8ecf1 50%, #dce3ea 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; }
-.login-card { width:100%; max-width:400px; background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.08); overflow:hidden; }
+.login-card { width:100%; max-width:420px; background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.08); overflow:hidden; }
 .login-header { background:linear-gradient(135deg, #0f172a, #1e3a5f); padding:2rem 2rem 1.5rem; text-align:center; }
 .login-header h1 { color:#fff; font-size:1.5rem; margin-bottom:0.25rem; }
 .login-header .company { color:var(--gold-light); font-size:0.85rem; }
 .login-body { padding:2rem; }
-.login-body input { width:100%; padding:0.65rem 0.85rem; border:1px solid #d1d5db; border-radius:6px; font-size:0.9rem; margin-bottom:1rem; transition:border-color 0.15s; }
+.login-body input, .login-body select { width:100%; padding:0.65rem 0.85rem; border:1px solid #d1d5db; border-radius:6px; font-size:0.9rem; margin-bottom:0.75rem; transition:border-color 0.15s; box-sizing:border-box; }
 .login-body input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(0,91,255,0.1); }
 .login-body button { width:100%; padding:0.7rem; background:var(--blue); color:#fff; border:none; border-radius:6px; font-size:0.95rem; font-weight:600; cursor:pointer; transition:background 0.15s; }
 .login-body button:hover { background:var(--blue-hover); }
 .login-body button:disabled { opacity:0.6; }
 .login-error { background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:0.5rem 0.75rem; border-radius:6px; font-size:0.85rem; margin-bottom:1rem; }
+.login-success { background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; padding:0.5rem 0.75rem; border-radius:6px; font-size:0.85rem; margin-bottom:1rem; }
+.tab-btns { display:flex; margin-bottom:1.5rem; border-bottom:2px solid #e5e7eb; }
+.tab-btn { flex:1; padding:0.5rem; text-align:center; cursor:pointer; font-size:0.9rem; border:none; background:none; color:#9ca3af; border-bottom:2px solid transparent; margin-bottom:-2px; transition:all 0.2s; }
+.tab-btn.active { color:var(--blue); border-bottom-color:var(--blue); font-weight:600; }
 .login-footer { text-align:center; padding:1rem 2rem 1.5rem; color:#9ca3af; font-size:0.75rem; }
 .login-footer .gold { color:var(--gold); }
+.sms-row { display:flex; gap:8px; }
+.sms-row input { flex:1; }
+.sms-row button { width:auto; padding:0.65rem 0.85rem; font-size:0.8rem; white-space:nowrap; }
 </style>
 </head>
-<body class="login-bg" x-data="{username:'beyondream',password:'',error:'',loading:false}">
+<body class="login-bg" x-data="loginForm()">
 <div class="login-card">
   <div class="login-header">
     <h1>商标上报工具</h1>
     <p class="company">吉林省博元天盛知识产权服务有限公司</p>
   </div>
   <div class="login-body">
+    <!-- 标签切换 -->
+    <div class="tab-btns">
+      <button class="tab-btn" :class="{active:!showRegister}" @click="showRegister=false">密码登录</button>
+      <button class="tab-btn" :class="{active:showRegister}" @click="showRegister=true">手机注册</button>
+    </div>
+
     <div x-show="error" class="login-error" x-text="error"></div>
-    <form @submit.prevent="
-      loading=true; error='';
-      fetch('/trademark/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})})
-      .then(r=>r.json()).then(d=>{if(d.ok)location.href='/trademark/';else{error=d.error;loading=false}})
-      .catch(()=>{error='网络连接失败，请重试';loading=false})">
-      <input type="text" x-model="username" placeholder="用户名" required autocomplete="username">
+    <div x-show="success" class="login-success" x-text="success"></div>
+
+    <!-- 密码登录 -->
+    <form x-show="!showRegister" @submit.prevent="loginPassword()">
+      <input type="text" x-model="username" placeholder="用户名 / 手机号" required autocomplete="username">
       <input type="password" x-model="password" placeholder="密码" required autocomplete="current-password">
       <button type="submit" :disabled="loading">
         <span x-show="!loading">登 录</span>
         <span x-show="loading">验证中...</span>
+      </button>
+    </form>
+
+    <!-- 手机注册 -->
+    <form x-show="showRegister" @submit.prevent="register()">
+      <input type="tel" x-model="phone" placeholder="手机号" required maxlength="11">
+      <div class="sms-row">
+        <input type="text" x-model="smsCode" placeholder="短信验证码" required maxlength="6">
+        <button type="button" @click="sendSms()" :disabled="smsCountdown>0" style="background:#6b7280">
+          <span x-show="smsCountdown===0">获取验证码</span>
+          <span x-show="smsCountdown>0" x-text="smsCountdown+'s'"></span>
+        </button>
+      </div>
+      <input type="password" x-model="regPassword" placeholder="设置登录密码（至少6位）" required minlength="6">
+      <p class="text-xs mb-3" style="color:#9ca3af">已收到管理员邀请短信的手机号可在此注册</p>
+      <button type="submit" :disabled="loading">
+        <span x-show="!loading">注 册</span>
+        <span x-show="loading">注册中...</span>
       </button>
     </form>
   </div>
@@ -48,5 +78,48 @@
     &copy; 2026 <span class="gold">天盛知合</span> · 商标注册自动化工具
   </div>
 </div>
+
+<script>
+function loginForm() {
+  return {
+    showRegister: false,
+    username: '', password: '',
+    phone: '', smsCode: '', regPassword: '',
+    smsCountdown: 0, smsTimer: null,
+    loading: false, error: '', success: '',
+    async loginPassword() {
+      this.loading=true; this.error='';
+      var r=await fetch('/trademark/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:this.username,password:this.password})});
+      var d=await r.json();
+      if(d.ok) location.href='/trademark/';
+      else { this.error=d.error||'登录失败'; this.loading=false; }
+    },
+    async sendSms() {
+      if(!this.phone||!/^1\d{10}$/.test(this.phone)) { this.error='手机号格式不正确'; return; }
+      this.error='';
+      var r=await fetch('/trademark/api/sms/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:this.phone})});
+      var d=await r.json();
+      if(d.ok) {
+        this.success='验证码已发送'+(d.dev_code?'（DEV: '+d.dev_code+'）':'');
+        this.smsCountdown=60;
+        var self=this;
+        this.smsTimer=setInterval(function(){self.smsCountdown--;if(self.smsCountdown<=0){clearInterval(self.smsTimer);self.smsTimer=null;}},1000);
+      } else this.error=d.error;
+    },
+    async register() {
+      if(this.smsCode.length!==6) { this.error='验证码为6位数字'; return; }
+      if(this.regPassword.length<6) { this.error='密码至少6位'; return; }
+      this.loading=true; this.error=''; this.success='';
+      var r=await fetch('/trademark/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:this.phone,code:this.smsCode,password:this.regPassword})});
+      var d=await r.json();
+      if(d.ok) {
+        this.success='注册成功！请切换到"密码登录"用手机号+密码登录';
+        this.showRegister=false;
+      } else this.error=d.error;
+      this.loading=false;
+    }
+  };
+}
+</script>
 </body>
 </html>

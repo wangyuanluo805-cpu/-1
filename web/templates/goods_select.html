@@ -6,6 +6,15 @@
 <title>选择商品 — {{ case.case_no }}</title>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 <link rel="stylesheet" href="/trademark/static/css/style.css">
+<style>
+.search-hero { padding: 16px 20px; }
+.search-input-lg { width: 100%; padding: 14px 20px; font-size: 1.05rem; border: 2px solid #d1d5db; border-radius: 10px; transition: all 0.2s; }
+.search-input-lg:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(0,91,255,0.08); }
+.smart-btn { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 0.9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.smart-btn:hover { background: linear-gradient(135deg, #d97706, #b45309); }
+.smart-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.similar-badge { display: inline-block; background: #fef3c7; color: #92400e; font-size: 0.65rem; padding: 1px 6px; border-radius: 3px; margin-left: 4px; }
+</style>
 </head>
 <body class="bg-page" x-data="goodsPicker()" x-init="init({{ case.id }}, {{ selected_codes|tojson }})">
 <nav class="navbar">
@@ -20,18 +29,29 @@
 </nav>
 
 <div class="flex gap-4 px-4 py-4" style="height:calc(100vh - 56px);max-width:1400px;margin:0 auto;">
-  <!-- 左侧：搜索 + 商品列表 -->
   <div class="flex-1 flex flex-col card overflow-hidden">
-    <div class="p-3 border-b space-y-2">
-      <input type="text" x-model="search" @input="page=0" placeholder="搜索商品名称、编码、类别..." class="form-input">
-      <div class="flex flex-wrap gap-1">
-        <template x-for="cat in categories" :key="cat">
-          <button @click="filterCategory=(filterCategory===cat?'':cat);page=0"
-            :style="filterCategory===cat?'background:var(--blue);color:#fff':'background:#f1f5f9;color:#64748b'"
-            class="px-2 py-0.5 rounded text-xs border-0 cursor-pointer" x-text="'第'+cat+'类'"></button>
-        </template>
+    <!-- 搜索区域 -->
+    <div class="search-hero border-b">
+      <div class="flex gap-3 items-start">
+        <div class="flex-1">
+          <input type="text" x-model="search" @input="page=0" placeholder="搜索商品名称、编码、类别、类似群..." class="search-input-lg">
+          <div class="flex flex-wrap gap-1 mt-2">
+            <template x-for="cat in categories" :key="cat">
+              <button @click="filterCategory=(filterCategory===cat?'':cat);page=0"
+                :style="filterCategory===cat?'background:var(--blue);color:#fff':'background:#f1f5f9;color:#64748b'"
+                class="px-2 py-0.5 rounded text-xs border-0 cursor-pointer" x-text="'第'+cat+'类'"></button>
+            </template>
+          </div>
+        </div>
+        <button @click="smartRecommend()" :disabled="smartLoading" class="smart-btn">
+          <span x-show="!smartLoading">智能推荐</span>
+          <span x-show="smartLoading">推荐中...</span>
+        </button>
       </div>
+      <p class="text-xs mt-1" style="color:#9ca3af">智能推荐：每个类别自动选取10个覆盖最广的类似群，每个类似群选含义最广的商品</p>
     </div>
+
+    <!-- 商品列表 -->
     <div class="flex-1 overflow-y-auto px-3 py-1" x-cloak>
       <template x-if="filtered.length===0">
         <p class="text-gray-400 text-center py-8 text-sm">无匹配商品</p>
@@ -43,9 +63,12 @@
           <span class="w-12 text-gray-400 text-xs flex-shrink-0" x-text="g.similar_group"></span>
           <span class="w-16 text-gray-400 text-xs flex-shrink-0" x-text="g.code"></span>
           <span class="flex-1" x-text="g.name"></span>
+          <span class="similar-badge" x-show="similarHints[g.code]" x-text="similarHints[g.code]"></span>
         </div>
       </template>
     </div>
+
+    <!-- 分页 -->
     <div class="px-3 py-2 border-t flex justify-between items-center text-sm text-gray-500" x-show="filtered.length > pageSize">
       <span x-text="'共 '+filtered.length+' 条'"></span>
       <div class="flex gap-1">
@@ -58,7 +81,7 @@
     </div>
   </div>
 
-  <!-- 右侧：已选面板 -->
+  <!-- 右侧已选面板 -->
   <div class="w-80 card flex flex-col overflow-hidden flex-shrink-0">
     <div class="card-header flex justify-between items-center">
       <span>已选商品</span>
@@ -94,6 +117,7 @@
 function goodsPicker() {
   return {
     caseId: null, goods: [], search: '', filterCategory: '', selected: {}, page: 0, pageSize: 50, saving: false,
+    smartLoading: false, similarHints: {},
     get filtered() { let g=this.goods; const s=this.search.toLowerCase(); if(s) g=g.filter(x=>x.name.toLowerCase().includes(s)||x.code.includes(s)||String(x.category).includes(s)||x.similar_group.includes(s)); if(this.filterCategory) g=g.filter(x=>x.category===this.filterCategory); return g; },
     get totalPages() { return Math.max(1,Math.ceil(this.filtered.length/this.pageSize)); },
     get paged() { return this.filtered.slice(this.page*this.pageSize,(this.page+1)*this.pageSize); },
@@ -103,6 +127,26 @@ function goodsPicker() {
     init(caseId,selectedCodes) { this.caseId=caseId; selectedCodes.forEach(c=>{this.selected[c]=true}); fetch('/trademark/api/goods').then(r=>r.json()).then(d=>{this.goods=d}); },
     toggle(g) { if(this.selected[g.code]) delete this.selected[g.code]; else this.selected[g.code]=true; this.selected={...this.selected}; },
     clearAll() { this.selected={}; },
+    async smartRecommend() {
+      var cat = this.filterCategory || prompt('请输入需要推荐的类别（1-45）：');
+      if (!cat) return;
+      this.smartLoading = true;
+      try {
+        var r = await fetch('/trademark/api/goods/smart-recommend', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:parseInt(cat)})});
+        var d = await r.json();
+        if (d.ok && d.items) {
+          var confirmed = confirm('系统推荐了 '+d.items.length+' 项商品（类别'+cat+'），是否勾选？\n\n'+d.items.map(function(x){return x.similar_group+' '+x.name;}).join('\n'));
+          if (confirmed) {
+            var self = this;
+            d.items.forEach(function(x){ self.selected[x.code] = true; });
+            this.selected = {...this.selected};
+            this.filterCategory = String(cat);
+            this.search = '';
+          }
+        }
+      } catch(e) { alert('推荐失败：'+e.message); }
+      this.smartLoading = false;
+    },
     async saveItems() { this.saving=true; await fetch('/trademark/api/case/'+this.caseId+'/items',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:this.selectedList})}); this.saving=false; alert('已保存 '+this.selectedList.length+' 项商品'); }
   };
 }

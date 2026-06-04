@@ -154,6 +154,9 @@ a { color: inherit; text-decoration: none; }
 .col-span-2 { grid-column: span 2; }
 .grid { display: grid; }
 .grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
+.grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
+.max-w-3xl { max-width: 48rem; }
+.max-w-5xl { max-width: 64rem; }
 
 /* ═══ 尺寸 ═══ */
 .w-10 { width: 2.5rem; } .w-12 { width: 3rem; } .w-14 { width: 3.5rem; }

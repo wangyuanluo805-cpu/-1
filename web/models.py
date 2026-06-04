@@ -19,12 +19,16 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
+            role TEXT DEFAULT 'client',
+            phone TEXT UNIQUE,
+            disabled INTEGER DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
 
         CREATE TABLE IF NOT EXISTS cases (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             case_no TEXT UNIQUE NOT NULL,
+            user_id INTEGER,
             applicant_name TEXT,
             applicant_address TEXT,
             trademark_name TEXT,
@@ -42,7 +46,8 @@ def init_db():
             trademark_image TEXT,
             status TEXT DEFAULT 'draft',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
         );
 
         CREATE TABLE IF NOT EXISTS case_items (
@@ -66,16 +71,58 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_goods_code ON goods(code);
         CREATE INDEX IF NOT EXISTS idx_goods_name ON goods(name);
         CREATE INDEX IF NOT EXISTS idx_case_items_case ON case_items(case_id);
+
+        CREATE TABLE IF NOT EXISTS sms_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            phone TEXT NOT NULL,
+            code TEXT NOT NULL,
+            expires_at TIMESTAMP NOT NULL,
+            used INTEGER DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS similar_groups (
+            category INTEGER NOT NULL,
+            group1 TEXT NOT NULL,
+            group2 TEXT NOT NULL,
+            relationship TEXT DEFAULT 'cross-search'
+        );
+        CREATE INDEX IF NOT EXISTS idx_similar_groups_cat ON similar_groups(category);
     ''')
 
+    # 迁移：已有数据库新增列
+    migrations = [
+        "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'client'",
+        "ALTER TABLE users ADD COLUMN phone TEXT",
+        "ALTER TABLE users ADD COLUMN disabled INTEGER DEFAULT 0",
+        "ALTER TABLE cases ADD COLUMN user_id INTEGER",
+        "ALTER TABLE cases ADD COLUMN trademark_image TEXT",
+        "ALTER TABLE cases ADD COLUMN status TEXT DEFAULT 'draft'",
+    ]
+    for m in migrations:
+        try:
+            conn.execute(m)
+        except sqlite3.OperationalError:
+            pass
+
+    # 迁移后创建索引
     try:
-        conn.execute("ALTER TABLE cases ADD COLUMN trademark_image TEXT")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_cases_user ON cases(user_id)")
     except sqlite3.OperationalError:
         pass
-    try:
-        conn.execute("ALTER TABLE cases ADD COLUMN status TEXT DEFAULT 'draft'")
-    except sqlite3.OperationalError:
-        pass
+
+    # 确保管理员账号存在
+    import hashlib
+    admin_hash = hashlib.sha256('beyondream'.encode()).hexdigest()
+    existing = conn.execute("SELECT id FROM users WHERE username='beyondream'").fetchone()
+    if not existing:
+        conn.execute(
+            "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')",
+            ('beyondream', admin_hash)
+        )
+    else:
+        conn.execute(
+            "UPDATE users SET role='admin' WHERE username='beyondream' AND role!='admin'"
+        )
 
     conn.commit()
     conn.close()
