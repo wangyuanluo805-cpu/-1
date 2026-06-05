@@ -22,8 +22,10 @@ MAX_FILE_SIZE = 200 * 1024  # 200KB
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-# SMS: DEV_MODE 下直接打印验证码，正式环境需要阿里云 AK
+# SMS: DEV_MODE 下直接返回验证码，正式环境需配 ALIBABA_CLOUD_ACCESS_KEY_ID / ALIBABA_CLOUD_ACCESS_KEY_SECRET
 SMS_DEV_MODE = not (os.environ.get('ALIBABA_CLOUD_ACCESS_KEY_ID') and os.environ.get('ALIBABA_CLOUD_ACCESS_KEY_SECRET'))
+SMS_SIGN_NAME = os.environ.get('SMS_SIGN_NAME', '天盛知合')
+SMS_TEMPLATE_CODE = os.environ.get('SMS_TEMPLATE_CODE', 'SMS_335075303')
 
 
 def allowed_file(filename):
@@ -72,6 +74,12 @@ def login_action():
     return resp
 
 
+@app.route('/trademark/register')
+def register_page():
+    """独立注册页面"""
+    return render_template('register.html')
+
+
 @app.route('/trademark/register', methods=['POST'])
 def register_action():
     """手机号+验证码注册"""
@@ -79,11 +87,14 @@ def register_action():
     phone = data.get('phone', '').strip()
     code = data.get('code', '').strip()
     password = data.get('password', '').strip()
+    confirm_password = data.get('confirm_password', '').strip()
 
     if not phone or not code or not password:
         return jsonify({'ok': False, 'error': '手机号、验证码和密码不能为空'}), 400
     if len(password) < 6:
         return jsonify({'ok': False, 'error': '密码至少6位'}), 400
+    if password != confirm_password:
+        return jsonify({'ok': False, 'error': '两次输入的密码不一致'}), 400
 
     db = get_db()
     # 校验验证码
@@ -137,9 +148,31 @@ def api_sms_send():
     if SMS_DEV_MODE:
         print(f"\n[SMS DEV_MODE] 手机号: {phone}  验证码: {code}\n")
         return jsonify({'ok': True, 'dev_code': code})
-    else:
-        # TODO: 接入阿里云短信 SDK
-        return jsonify({'ok': True})
+
+    try:
+        from aliyunsdkcore.client import AcsClient
+        from aliyunsdkdysmsapi.request.v20170525 import SendSmsRequest
+
+        access_key = os.environ['ALIBABA_CLOUD_ACCESS_KEY_ID']
+        access_secret = os.environ['ALIBABA_CLOUD_ACCESS_KEY_SECRET']
+
+        client = AcsClient(access_key, access_secret, "cn-hangzhou")
+        req = SendSmsRequest.SendSmsRequest()
+        req.set_PhoneNumbers(phone)
+        req.set_SignName(SMS_SIGN_NAME)
+        req.set_TemplateCode(SMS_TEMPLATE_CODE)
+        req.set_TemplateParam(json.dumps({"code": code}))
+
+        resp = client.do_action_with_exception(req)
+        result = json.loads(resp)
+        if result.get("Code") == "OK":
+            return jsonify({'ok': True})
+        else:
+            print(f"[SMS ERROR] {result}", flush=True)
+            return jsonify({'ok': False, 'error': '短信发送失败，请稍后重试'}), 500
+    except Exception as e:
+        print(f"[SMS ERROR] {e}", flush=True)
+        return jsonify({'ok': False, 'error': '短信服务异常，请联系管理员'}), 500
 
 
 @app.route('/trademark/logout')
@@ -155,11 +188,20 @@ def index():
     user = request.current_user
     db = get_db()
     if user['role'] == 'admin':
-        rows = db.execute(
-            "SELECT c.*, u.username AS owner_name, "
-            "(SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count "
-            "FROM cases c LEFT JOIN users u ON c.user_id=u.id ORDER BY c.updated_at DESC"
-        ).fetchall()
+        filter_user = request.args.get('user', '').strip()
+        if filter_user and filter_user.isdigit():
+            rows = db.execute(
+                "SELECT c.*, u.username AS owner_name, "
+                "(SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count "
+                "FROM cases c LEFT JOIN users u ON c.user_id=u.id WHERE c.user_id=? ORDER BY c.updated_at DESC",
+                (int(filter_user),)
+            ).fetchall()
+        else:
+            rows = db.execute(
+                "SELECT c.*, u.username AS owner_name, "
+                "(SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count "
+                "FROM cases c LEFT JOIN users u ON c.user_id=u.id ORDER BY c.updated_at DESC"
+            ).fetchall()
     else:
         rows = db.execute(
             "SELECT c.*, (SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count "
@@ -579,7 +621,9 @@ def api_export(case_id):
 def api_admin_users():
     db = get_db()
     users = db.execute(
-        "SELECT id, username, role, phone, disabled, created_at FROM users ORDER BY created_at DESC"
+        "SELECT u.id, u.username, u.role, u.phone, u.disabled, u.created_at, "
+        "(SELECT COUNT(*) FROM cases WHERE user_id=u.id) AS case_count "
+        "FROM users u ORDER BY u.created_at DESC"
     ).fetchall()
     db.close()
     return jsonify([dict(u) for u in users])

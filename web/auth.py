@@ -36,6 +36,9 @@ def verify_token(token):
         payload = json.loads(payload_json)
         if payload['exp'] < time.time():
             return None
+        # v2.2 兼容：旧 token 无 user_id/role，需重新登录
+        if 'user_id' not in payload or 'role' not in payload:
+            return None
         return payload
     except (ValueError, KeyError, json.JSONDecodeError):
         return None

@@ -49,17 +49,18 @@
     <table class="table" x-cloak>
       <thead>
         <tr>
-          <th>用户名</th><th>手机号</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th>
+          <th>用户名</th><th>手机号</th><th>案件数</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th>
         </tr>
       </thead>
       <tbody>
         <template x-if="users.length===0">
-          <tr><td colspan="6" class="text-center text-gray-400 py-8">暂无客户账号</td></tr>
+          <tr><td colspan="7" class="text-center text-gray-400 py-8">暂无客户账号</td></tr>
         </template>
         <template x-for="u in users" :key="u.id">
           <tr>
             <td x-text="u.username"></td>
             <td x-text="u.phone||'-'"></td>
+            <td><a :href="'/trademark/?user='+u.id" style="color:var(--blue);font-weight:600" x-text="u.case_count||0"></a></td>
             <td><span :class="u.role==='admin'?'status-confirmed':'status-draft'" x-text="u.role==='admin'?'管理员':'客户'"></span></td>
             <td><span :style="u.disabled?'color:#ef4444':'color:#15803d'" x-text="u.disabled?'已禁用':'正常'"></span></td>
             <td x-text="u.created_at||'-'"></td>

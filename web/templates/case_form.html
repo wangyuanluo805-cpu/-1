@@ -9,8 +9,9 @@
 <style>
 .layout-2col { display: flex; gap: 20px; align-items: flex-start; }
 .layout-left { flex: 1; min-width: 0; }
-.layout-right { width: 320px; flex-shrink: 0; }
-.upload-card .upload-zone { min-height: 200px; display: flex; align-items: center; justify-content: center; }
+.layout-right { width: 340px; flex-shrink: 0; }
+.upload-card .upload-zone { min-height: 200px; display: flex; align-items: center; justify-content: center; overflow: hidden; word-break: break-all; }
+.upload-card .upload-zone p { max-width: 100%; line-height: 1.5; }
 .upload-card .upload-preview { max-width: 100%; max-height: 240px; object-fit: contain; }
 .form-hint { font-size: 0.7rem; color: #9ca3af; margin-top: 2px; }
 .required-star { color: #ef4444; }
@@ -167,9 +168,9 @@
                  @dragleave.prevent="$el.classList.remove('dragover')"
                  @drop.prevent="handleDrop($event)">
               <template x-if="!imageUrl">
-                <div style="text-align:center">
-                  <p class="text-gray-500 text-sm">点击或拖拽上传商标图样</p>
-                  <p class="upload-hint">JPG / PNG，≤200KB<br>400×400~1500×1500px<br>纯白背景</p>
+                <div style="text-align:center;padding:0.25rem">
+                  <p style="color:#6b7280;font-size:0.875rem;margin:0 0 0.3rem 0">点击或拖拽上传商标图样</p>
+                  <p style="color:#9ca3af;font-size:0.8rem;margin:0">JPG / PNG · ≤200KB · 400~1500px · 纯白背景</p>
                 </div>
               </template>
               <template x-if="imageUrl">
