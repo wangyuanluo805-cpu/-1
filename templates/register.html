@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手机注册 — 商标上报工具</title>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css">
+<style>
+.login-bg { background: linear-gradient(135deg, #f0f2f5 0%, #e8ecf1 50%, #dce3ea 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; }
+.login-card { width:100%; max-width:420px; background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.08); overflow:hidden; }
+.login-header { background:linear-gradient(135deg, #0f172a, #1e3a5f); padding:2rem 2rem 1.5rem; text-align:center; }
+.login-header h1 { color:#fff; font-size:1.5rem; margin-bottom:0.25rem; }
+.login-header .company { color:var(--gold-light); font-size:0.85rem; }
+.login-body { padding:2rem; }
+.login-body input { width:100%; padding:0.65rem 0.85rem; border:1px solid #d1d5db; border-radius:6px; font-size:0.9rem; margin-bottom:0.75rem; transition:border-color 0.15s; box-sizing:border-box; }
+.login-body input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(0,91,255,0.1); }
+.login-body button { width:100%; padding:0.7rem; background:var(--blue); color:#fff; border:none; border-radius:6px; font-size:0.95rem; font-weight:600; cursor:pointer; transition:background 0.15s; }
+.login-body button:hover { background:var(--blue-hover); }
+.login-body button:disabled { opacity:0.6; }
+.login-error { background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:0.5rem 0.75rem; border-radius:6px; font-size:0.85rem; margin-bottom:1rem; }
+.login-success { background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; padding:0.5rem 0.75rem; border-radius:6px; font-size:0.85rem; margin-bottom:1rem; }
+.login-footer { text-align:center; padding:1rem 2rem 1.5rem; color:#9ca3af; font-size:0.75rem; }
+.login-footer .gold { color:var(--gold); }
+.sms-row { display:flex; gap:8px; }
+.sms-row input { flex:1; }
+.sms-row button { width:auto; padding:0.65rem 0.85rem; font-size:0.8rem; white-space:nowrap; background:var(--gold); border:none; color:#fff; border-radius:6px; cursor:pointer; }
+.sms-row button:hover { background:var(--gold-light); }
+.sms-row button:disabled { opacity:0.5; cursor:not-allowed; }
+.back-link { display:block; text-align:center; color:var(--blue); font-size:0.85rem; margin-top:1rem; text-decoration:none; }
+.back-link:hover { text-decoration:underline; }
+</style>
+</head>
+<body class="login-bg" x-data="registerForm()">
+<div class="login-card">
+  <div class="login-header">
+    <h1>商标上报工具</h1>
+    <p class="company">吉林省博元天盛知识产权服务有限公司</p>
+  </div>
+  <div class="login-body">
+    <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:1.5rem;text-align:center">手机号注册</h2>
+
+    <div x-show="error" class="login-error" x-text="error"></div>
+    <div x-show="success" class="login-success" x-text="success"></div>
+
+    <form @submit.prevent="register()">
+      <input type="tel" x-model="phone" placeholder="手机号" required maxlength="11" autocomplete="tel">
+      <div class="sms-row">
+        <input type="text" x-model="smsCode" placeholder="短信验证码" required maxlength="6" autocomplete="one-time-code">
+        <button type="button" @click="sendSms()" :disabled="smsCountdown>0">
+          <span x-show="smsCountdown===0">获取验证码</span>
+          <span x-show="smsCountdown>0" x-text="smsCountdown+'s'"></span>
+        </button>
+      </div>
+      <input type="password" x-model="password" placeholder="设置登录密码（至少6位）" required minlength="6" autocomplete="new-password">
+      <input type="password" x-model="confirmPassword" placeholder="确认密码" required minlength="6" autocomplete="new-password">
+      <button type="submit" :disabled="loading">
+        <span x-show="!loading">注 册</span>
+        <span x-show="loading">注册中...</span>
+      </button>
+    </form>
+
+    <a href="/trademark/login" class="back-link">已有账号？返回登录</a>
+  </div>
+  <div class="login-footer">
+    &copy; 2026 <span class="gold">天盛知合</span> · 商标注册自动化工具
+  </div>
+</div>
+
+<script>
+function registerForm() {
+  return {
+    phone: '', smsCode: '', password: '', confirmPassword: '',
+    smsCountdown: 0, smsTimer: null,
+    loading: false, error: '', success: '',
+    async sendSms() {
+      if(!this.phone||!/^1\d{10}$/.test(this.phone)) { this.error='手机号格式不正确'; return; }
+      this.error=''; this.success='';
+      var r=await fetch('/trademark/api/sms/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:this.phone})});
+      var d=await r.json();
+      if(d.ok) {
+        if(d.dev_code) {
+          this.success='当前为测试模式，验证码：'+d.dev_code+'（直接填入下方即可）';
+        } else {
+          this.success='验证码已发送到您的手机';
+        }
+        this.smsCountdown=60;
+        var self=this;
+        this.smsTimer=setInterval(function(){self.smsCountdown--;if(self.smsCountdown<=0){clearInterval(self.smsTimer);self.smsTimer=null;}},1000);
+      } else this.error=d.error;
+    },
+    async register() {
+      if(this.smsCode.length!==6) { this.error='验证码为6位数字'; return; }
+      if(this.password.length<6) { this.error='密码至少6位'; return; }
+      if(this.password!==this.confirmPassword) { this.error='两次输入的密码不一致'; return; }
+      this.loading=true; this.error=''; this.success='';
+      var r=await fetch('/trademark/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:this.phone,code:this.smsCode,password:this.password,confirm_password:this.confirmPassword})});
+      var d=await r.json();
+      if(d.ok) {
+        location.href='/trademark/login?registered=1';
+      } else this.error=d.error;
+      this.loading=false;
+    }
+  };
+}
+</script>
+</body>
+</html>

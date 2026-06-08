@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用户管理 — 商标上报</title>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css">
+</head>
+<body class="bg-page min-h-screen" x-data="userAdmin()" x-init="loadUsers()">
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">案件列表</a>
+    <a href="/trademark/case/new">+ 新建案件</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+
+<div class="page-center">
+<div class="w-full max-w-3xl">
+
+  <!-- 新建客户 -->
+  <div class="card mb-4">
+    <div class="card-header">新建客户账号</div>
+    <div class="p-4">
+      <div x-show="msg" class="mb-3 px-3 py-2 rounded text-sm" :class="msgType==='ok'?'bg-green-50 text-green-700 border border-green-200':'bg-red-50 text-red-700 border border-red-200'" x-text="msg"></div>
+      <form @submit.prevent="createUser()" class="flex gap-3 items-end">
+        <div class="flex-1">
+          <label class="form-label">客户手机号</label>
+          <input type="tel" x-model="newPhone" class="form-input" placeholder="11位手机号" required maxlength="11">
+        </div>
+        <div class="flex-1">
+          <label class="form-label">初始密码</label>
+          <input type="text" x-model="newPassword" class="form-input" placeholder="至少6位" required minlength="6">
+        </div>
+        <button type="submit" class="btn btn-primary" :disabled="loading">
+          <span x-show="!loading">创建账号</span>
+          <span x-show="loading">创建中...</span>
+        </button>
+      </form>
+      <p class="text-xs mt-2" style="color:#9ca3af">创建后将手机号和密码发给客户，客户可在登录页用手机号+密码登录</p>
+    </div>
+  </div>
+
+  <!-- 用户列表 -->
+  <div class="card">
+    <div class="card-header">客户账号列表</div>
+    <table class="table" x-cloak>
+      <thead>
+        <tr>
+          <th>用户名</th><th>手机号</th><th>案件数</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-if="users.length===0">
+          <tr><td colspan="7" class="text-center text-gray-400 py-8">暂无客户账号</td></tr>
+        </template>
+        <template x-for="u in users" :key="u.id">
+          <tr>
+            <td x-text="u.username"></td>
+            <td x-text="u.phone||'-'"></td>
+            <td><a :href="'/trademark/?user='+u.id" style="color:var(--blue);font-weight:600" x-text="u.case_count||0"></a></td>
+            <td><span :class="u.role==='admin'?'status-confirmed':'status-draft'" x-text="u.role==='admin'?'管理员':'客户'"></span></td>
+            <td><span :style="u.disabled?'color:#ef4444':'color:#15803d'" x-text="u.disabled?'已禁用':'正常'"></span></td>
+            <td x-text="u.created_at||'-'"></td>
+            <td class="space-x-2">
+              <button x-show="u.role!=='admin'" @click="toggleUser(u.id)" class="link text-sm" style="background:none;border:none;cursor:pointer" x-text="u.disabled?'启用':'禁用'"></button>
+              <button x-show="u.role!=='admin'" @click="deleteUser(u.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
+              <span x-show="u.role==='admin'" class="text-gray-400 text-xs">—</span>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+<script>
+function userAdmin() {
+  return {
+    users: [], newPhone: '', newPassword: '', loading: false, msg: '', msgType: 'ok',
+    async loadUsers() {
+      var r = await fetch('/trademark/api/admin/users');
+      if (r.ok) this.users = await r.json();
+    },
+    async createUser() {
+      this.loading = true; this.msg = '';
+      var r = await fetch('/trademark/api/admin/users', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({phone: this.newPhone, password: this.newPassword})
+      });
+      var d = await r.json();
+      if (d.ok) {
+        this.msg = '账号已创建，请将手机号('+this.newPhone+')和密码('+this.newPassword+')发给客户';
+        this.msgType = 'ok'; this.newPhone = ''; this.newPassword = '';
+        this.loadUsers();
+      } else { this.msg = d.error; this.msgType = 'error'; }
+      this.loading = false;
+    },
+    async toggleUser(id) {
+      var r = await fetch('/trademark/api/admin/users/'+id+'/toggle', {method:'POST'});
+      if (r.ok) this.loadUsers();
+    },
+    async deleteUser(id) {
+      if (!confirm('确定删除此用户吗？该用户下的案件将保留。')) return;
+      var r = await fetch('/trademark/api/admin/users/'+id, {method:'DELETE'});
+      if (r.ok) { this.users = this.users.filter(u => u.id !== id); }
+    }
+  };
+}
+</script>
+</body>
+</html>

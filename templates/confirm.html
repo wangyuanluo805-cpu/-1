@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>确认书预览 — {{ case.case_no }}</title>
+<link rel="stylesheet" href="/trademark/static/css/style.css">
+<style>
+@media print {
+  body { background: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .no-print { display: none !important; }
+  .print-area { box-shadow: none !important; margin: 0 !important; padding: 0 !important; max-width: 100%; }
+}
+@page { size: A4; margin: 20mm; }
+</style>
+</head>
+<body class="bg-page min-h-screen">
+<nav class="navbar no-print">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">案件列表</a>
+    <a href="/trademark/case/{{ case.id }}">编辑</a>
+    <a href="/trademark/case/{{ case.id }}/goods">选商品</a>
+    <a href="/trademark/api/case/{{ case.id }}/export">导出</a>
+  </div>
+</nav>
+
+<div class="page-center">
+<div class="w-full max-w-4xl">
+  <div class="no-print flex justify-between items-center mb-4">
+    <span class="text-gray-500 text-sm">案件编号：<strong>{{ case.case_no }}</strong>
+      {% if case.status == 'confirmed' %}<span class="status-confirmed ml-2">已确认</span>{% else %}<span class="status-draft ml-2">草稿</span>{% endif %}
+    </span>
+    <div class="flex gap-2">
+      {% if case.status != 'confirmed' %}
+      <button onclick="lockCase({{ case.id }})" class="btn btn-success" id="lockBtn">确认提交 · 锁定案件</button>
+      {% endif %}
+      <button onclick="window.print()" class="btn btn-primary" id="printBtn">打印确认书</button>
+    </div>
+  </div>
+
+  <div class="print-area card" style="padding:0;font-family:'楷体_GB2312','楷体',KaiTi,serif;font-size:14pt;line-height:1.8;">
+
+    <!-- 标题 -->
+    <h2 style="text-align:center;font-family:黑体,SimHei,sans-serif;font-weight:bold;font-size:18pt;margin:0 0 0.6em 0;letter-spacing:0.1em;">商标注册确认书</h2>
+
+    <!-- 编号（右对齐） -->
+    <p style="text-align:right;margin:0 0 0.6em 0;font-size:12pt;">编号：{{ case.case_no }}</p>
+
+    <!-- 申请人信息 -->
+    <p style="margin:0 0 0.4em 0;">申请人名称：{{ case.applicant_name or '' }}</p>
+    <p style="margin:0 0 0.4em 0;">申请人地址：{{ case.applicant_address or '' }}</p>
+
+    <!-- 类别 + 商标名称 -->
+    <p style="margin:0 0 0.6em 0;">
+      以下是您需注册的第{{ case.category or '' }}类商标（名称）<span style="text-decoration:underline;">{{ case.trademark_name or '' }}</span>
+    </p>
+
+    <!-- 商品列表 + 商标图样（双栏表格） -->
+    <p style="margin:0 0 0.4em 0;">所选择使用商品列表及商标图样：</p>
+
+    <table style="width:100%;border-collapse:collapse;margin-bottom:0.6em;">
+      <tr style="vertical-align:top;">
+        <!-- 左栏：商品列表 -->
+        <td style="width:42%;padding-right:0.8em;vertical-align:top;">
+          <ol style="margin:0;padding-left:1.5em;line-height:2.4;font-size:12pt;font-family:宋体,SimSun,serif;">
+            {% for item in items %}
+            <li>{{ item.goods_name }}{{ item.goods_code }}</li>
+            {% endfor %}
+            {% if not items %}
+            <li style="color:#9ca3af;">尚未选择商品</li>
+            {% endif %}
+          </ol>
+        </td>
+        <!-- 右栏：商标图样 -->
+        <td style="width:58%;text-align:center;vertical-align:middle;padding-left:0.8em;">
+          <p style="margin:0 0 0.4em 0;font-family:黑体,SimHei,sans-serif;font-size:14pt;">商标样稿</p>
+          {% if case.trademark_image %}
+          <div style="text-align:center;">
+            <img src="/trademark/uploads/{{ case.trademark_image }}" alt="商标图样" style="max-width:6cm;max-height:6cm;width:auto;height:auto;">
+          </div>
+          {% else %}
+          <div style="height:5cm;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:12pt;">（未上传商标图样）</div>
+          {% endif %}
+        </td>
+      </tr>
+    </table>
+
+    <!-- 签章确认 -->
+    <p style="margin:0.8em 0 0.3em 0;">请商标申请人确认无修改意见后，请签章：</p>
+    <div style="text-align:right;margin:0 0 1em 0;">
+      <p style="display:inline-block;width:25%;border-bottom:1px solid #000;margin:0;">&nbsp;</p>
+    </div>
+
+    <!-- 备注 -->
+    <p style="margin:0 0 0.4em 0;font-size:12pt;">备注：以自然人名义申请的须本人签字；以企业名义申请的须加盖公章。</p>
+
+    <p style="margin:0 0 1.5em 0;">&nbsp;</p>
+
+    <!-- 代理机构 + 日期（右对齐） -->
+    <p style="text-align:right;margin:0 0 0.2em 0;">吉林省博元天盛知识产权服务有限公司</p>
+    <p style="text-align:right;margin:0;">
+      日期：{% if case.fill_date %}{{ case.fill_date[:4] }}年{{ case.fill_date[5:7] }}月{{ case.fill_date[8:10] }}日{% else %}________年____月____日{% endif %}
+    </p>
+
+  </div>
+</div>
+</div>
+<script>
+async function lockCase(caseId) {
+  if (!confirm('确认提交后将锁定案件，不可再修改。确定要继续吗？')) return;
+  const btn = document.getElementById('lockBtn');
+  btn.disabled = true;
+  btn.textContent = '提交中...';
+  const r = await fetch('/trademark/api/case/'+caseId+'/lock', {method:'POST'});
+  const d = await r.json();
+  if (d.ok) location.reload();
+  else { alert('提交失败: '+d.error); btn.disabled = false; btn.textContent = '确认提交 · 锁定案件'; }
+}
+</script>
+</body>
+</html>
