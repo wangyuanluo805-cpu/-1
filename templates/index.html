@@ -68,7 +68,7 @@
 <script>
 function caseList() {
   return {
-    cases: JSON.parse('{{ cases|tojson|safe }}'),
+    cases: {{ cases|tojson|safe }},
     isAdmin: {{ 'true' if user.role == 'admin' else 'false' }},
     async deleteCase(id) {
       if (!confirm('确定删除这个案件吗？删除后不可恢复。')) return;
