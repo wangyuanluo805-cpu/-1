@@ -4,5 +4,3 @@ __pycache__/
 uploads/*
 *.db
 *.bak.*
-import_similar.py
-similar_groups.json

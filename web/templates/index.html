@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商标上报工具</title>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css">
+</head>
+<body class="bg-page min-h-screen" x-data="caseList()">
+<nav class="navbar">
+  <div class="navbar-brand"><span class="gold">天盛知合</span> · 商标上报工具</div>
+  <div class="navbar-links">
+    <a href="/trademark/case/new">+ 新建案件</a>
+    <span x-show="isAdmin"><a href="/trademark/admin/users">用户管理</a></span>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+
+<div class="page-center">
+<div class="w-full max-w-5xl">
+  <div class="card">
+    <div class="card-header flex justify-between items-center">
+      <span>案件列表 <span class="text-xs" style="color:#9ca3af" x-show="isAdmin">（管理员 · 全部案件可见）</span></span>
+      <a href="/trademark/case/new" class="btn btn-primary btn-sm">+ 新建案件</a>
+    </div>
+    <table class="table" x-cloak>
+      <thead>
+        <tr>
+          <th>案件编号</th>
+          <th x-show="isAdmin">所属用户</th>
+          <th>申请人</th>
+          <th>商标名称</th>
+          <th>类别</th>
+          <th>状态</th>
+          <th>商品</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-if="cases.length===0">
+          <tr><td colspan="8" class="text-center text-gray-400 py-12">暂无案件，点击右上角「新建案件」开始</td></tr>
+        </template>
+        <template x-for="c in cases" :key="c.id">
+          <tr>
+            <td class="font-medium" x-text="c.case_no"></td>
+            <td x-show="isAdmin" x-text="c.owner_name||'-'" style="color:#9ca3af;font-size:0.8rem"></td>
+            <td x-text="c.applicant_name||'-'"></td>
+            <td x-text="c.trademark_name||'-'"></td>
+            <td x-text="c.category||'-'"></td>
+            <td><span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'"></span></td>
+            <td x-text="c.item_count+' 项'"></td>
+            <td class="space-x-2">
+              <a :href="'/trademark/case/'+c.id" class="link text-sm">编辑</a>
+              <a :href="'/trademark/case/'+c.id+'/goods'" class="link-green text-sm">选商品</a>
+              <a :href="'/trademark/case/'+c.id+'/confirm'" class="link-purple text-sm">确认书</a>
+              <a :href="'/trademark/api/case/'+c.id+'/export'" class="link-orange text-sm">导出</a>
+              <button @click="deleteCase(c.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+<script>
+function caseList() {
+  return {
+    cases: JSON.parse('{{ cases|tojson|safe }}'),
+    isAdmin: {{ 'true' if user.role == 'admin' else 'false' }},
+    async deleteCase(id) {
+      if (!confirm('确定删除这个案件吗？删除后不可恢复。')) return;
+      await fetch('/trademark/api/case/'+id, {method:'DELETE'});
+      this.cases = this.cases.filter(c => c.id !== id);
+    }
+  }
+}
+</script>
+</body>
+</html>
