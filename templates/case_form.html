@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% if case %}编辑{% else %}新建{% endif %}案件 — 商标上报</title>
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css">
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=3">
 <style>
 .layout-2col { display: flex; gap: 20px; align-items: flex-start; }
 .layout-left { flex: 1; min-width: 0; }
@@ -17,7 +17,9 @@
 .required-star { color: #ef4444; }
 </style>
 </head>
-<body class="bg-page min-h-screen" x-data="caseForm()" x-init="init({{ case|tojson }})">
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="caseForm()" x-init="init(window.__caseData)">
+<script>window.__caseData = {{ case|tojson }};</script>
+{% if not embed %}
 <nav class="navbar">
   <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
   <div class="navbar-links">
@@ -25,8 +27,9 @@
     <a href="/trademark/logout">退出</a>
   </div>
 </nav>
+{% endif %}
 
-<div class="page-center">
+<div class="{% if not embed %}page-center{% endif %}">
 <div class="w-full" style="max-width:1100px">
   <div x-show="saved" class="mb-4 px-4 py-2 rounded text-sm font-medium" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" x-text="saved"></div>
 
@@ -83,15 +86,17 @@
               <p class="form-hint">省市区从下拉菜单选择，详细地址手动填写（街道/路+门牌号）</p>
             </div>
 
-            <div>
+            <div class="col-span-2">
               <label class="form-label">注册类别 <span class="required-star">*</span></label>
-              <select x-model="form.category" class="form-input" required>
-                <option value="">请选择类别</option>
+              <div class="grid grid-cols-5 gap-0.5 mt-1" style="max-height:200px;overflow-y:auto;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:6px;">
                 <template x-for="cat in categoryOptions" :key="cat[0]">
-                  <option :value="cat[0]" x-text="'第'+cat[0]+'类 - '+cat[1]"></option>
+                  <label class="flex items-center gap-1 text-xs cursor-pointer" style="padding:3px 6px;border-radius:3px" :style="form.categories.includes(cat[0])?'background:#eff6ff':''">
+                    <input type="checkbox" :value="cat[0]" x-model="form.categories" style="accent-color:var(--blue)" @change="syncCategories()">
+                    <span x-text="'第'+cat[0]+'类 '+cat[1]" style="white-space:nowrap"></span>
+                  </label>
                 </template>
-              </select>
-              <p class="form-hint">根据商标使用的商品/服务选择对应类别</p>
+              </div>
+              <p class="form-hint">可多选，选择商标对应的全部类别</p>
             </div>
             <div>
               <label class="form-label">商标类型</label>
@@ -135,6 +140,35 @@
               <input type="text" x-model="form.contact_phone" class="form-input">
               <p class="form-hint">如与登录手机号一致可留空</p>
             </div>
+            <!-- 委托书信息 -->
+            <div class="col-span-2 mt-2 border-t pt-3">
+              <p class="form-label font-semibold" style="font-size:0.95rem">委托书信息</p>
+            </div>
+            <div>
+              <label class="form-label">代理机构</label>
+              <select x-model="form.agent_org" class="form-input">
+                <option value="">请选择</option>
+                <option value="吉林省博元天盛知识产权服务有限公司">吉林省博元天盛知识产权服务有限公司</option>
+                <option value="吉林省智享卓凡知识产权服务有限公司">吉林省智享卓凡知识产权服务有限公司</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">联系人</label>
+              <select x-model="form.agent_contact" @change="onAgentContactChange()" class="form-input">
+                <option value="">请选择</option>
+                <option value="罗望元">罗望元</option>
+                <option value="秦博">秦博</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">电话</label>
+              <input type="text" x-model="form.agent_phone" class="form-input" readonly>
+            </div>
+            <div>
+              <label class="form-label">邮编</label>
+              <input type="text" x-model="form.zip_code" class="form-input" placeholder="130000">
+            </div>
+
             <div class="col-span-2">
               <label class="form-label">商标说明</label>
               <textarea x-model="form.trademark_desc" rows="3" class="form-input" placeholder="按商标局要求填写商标构成要素，格式：商标由中文'XX'构成。图样为指定图形，不指定颜色。"></textarea>
@@ -198,8 +232,13 @@
 function caseForm() {
   return {
     caseId: null, imageUrl: '', uploadError: '',
-    form: {case_no:'',applicant_name:'',applicant_address:'',trademark_name:'',category:'',trademark_type:'普通',is_sound:0,is_3d:0,is_color:0,trademark_desc:'',applicant_type:'企业',credit_code:'',contact_person:'',contact_phone:'',fill_date:'',status:'draft'},
+    form: {case_no:'',applicant_name:'',applicant_address:'',trademark_name:'',categories:[],trademark_type:'普通',is_sound:0,is_3d:0,is_color:0,trademark_desc:'',applicant_type:'企业',credit_code:'',contact_person:'',contact_phone:'',fill_date:'',status:'draft',agent_org:'',agent_contact:'',agent_phone:'',zip_code:'130000'},
     saving: false, saved: '', templateHint: '',
+    syncCategories() {},
+    onAgentContactChange() {
+      var map = {'罗望元':'18543125804','秦博':'15567078082'};
+      this.form.agent_phone = map[this.form.agent_contact] || '';
+    },
     regionData: {},
     addrProvince: '', addrCity: '', addrDistrict: '', addrDetail: '',
     get provinces() { return Object.keys(this.regionData); },
@@ -223,12 +262,17 @@ function caseForm() {
     ],
     init(data) {
       var self = this;
-      fetch('/trademark/static/js/region_data.json').then(r=>r.json()).then(d=>{self.regionData=d;});
+      var addrToParse = data && data.applicant_address ? data.applicant_address : null;
+      fetch('/trademark/static/js/region_data.json').then(r=>r.json()).then(d=>{
+        self.regionData = d;
+        if (addrToParse) self.parseAddress(addrToParse);
+      });
       if (data) {
         this.caseId = data.id;
-        ['case_no','applicant_name','applicant_address','trademark_name','category','trademark_type','is_sound','is_3d','is_color','trademark_desc','applicant_type','credit_code','contact_person','contact_phone','fill_date','status','trademark_image'].forEach(f => { if (data[f] !== undefined) this.form[f] = data[f]; });
+        ['case_no','applicant_name','applicant_address','trademark_name','trademark_type','is_sound','is_3d','is_color','trademark_desc','applicant_type','credit_code','contact_person','contact_phone','fill_date','status','trademark_image','agent_org','agent_contact','agent_phone','zip_code'].forEach(f => { if (data[f] !== undefined && data[f] !== null) this.form[f] = data[f]; });
+        if (data.categories && data.categories.length) this.form.categories = data.categories;
+        else if (data.category !== undefined && data.category !== null && data.category !== '') this.form.categories = [data.category];
         if (data.trademark_image) this.imageUrl = '/trademark/uploads/'+data.trademark_image;
-        if (data.applicant_address) this.parseAddress(data.applicant_address);
       } else {
         this.form.case_no = '{{ case_no }}';
         var saved = localStorage.getItem('trademark_draft');

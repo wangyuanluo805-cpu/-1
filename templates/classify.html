@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品分类表 · 天盛知合</title>
+<script src="/trademark/static/js/alpine.min.js?v=2" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=4">
+<style>
+:root {
+  --sidebar-w: 280px;
+}
+.classify-wrap { display: flex; height: calc(100vh - 56px); }
+.embed-mode .classify-wrap { height: 100vh; }
+
+/* 左侧边栏 */
+.sidebar {
+  width: var(--sidebar-w); flex-shrink: 0; background: #1e293b; color: #e2e8f0;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.sidebar-header { padding: 16px; border-bottom: 1px solid #334155; }
+.sidebar-header h3 { margin: 0; font-size: 0.95rem; color: #f1f5f9; }
+.sidebar-header .sub { font-size: 0.7rem; color: #94a3b8; margin-top: 2px; }
+.sidebar-search { padding: 10px 16px; border-bottom: 1px solid #334155; }
+.sidebar-search input {
+  width: 100%; padding: 7px 10px; border: 1px solid #475569; border-radius: 6px;
+  background: #0f172a; color: #e2e8f0; font-size: 0.8rem; outline: none;
+  font-family: inherit;
+}
+.sidebar-search input:focus { border-color: var(--blue); }
+.sidebar-search input::placeholder { color: #64748b; }
+.cat-tree { flex: 1; overflow-y: auto; padding: 6px 0; }
+
+/* 类别项 */
+.cat-node { border-bottom: 1px solid #1e293b; }
+.cat-row {
+  display: flex; align-items: center; padding: 10px 16px; cursor: pointer;
+  transition: background 0.12s; user-select: none; gap: 8px;
+}
+.cat-row:hover { background: #263348; }
+.cat-row.active { background: #1a3a6b; border-left: 3px solid var(--blue); padding-left: 13px; }
+.cat-arrow { font-size: 0.6rem; color: #64748b; transition: transform 0.2s; width: 12px; text-align: center; flex-shrink: 0; }
+.cat-arrow.open { transform: rotate(90deg); }
+.cat-num { font-size: 0.8rem; color: #f1f5f9; font-weight: 600; white-space: nowrap; }
+.cat-name { font-size: 0.8rem; color: #94a3b8; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-count { font-size: 0.7rem; color: #64748b; flex-shrink: 0; }
+
+/* 类似群子节点 */
+.group-list { overflow: hidden; max-height: 0; transition: max-height 0.25s ease; }
+.group-list.open { max-height: 2000px; }
+.group-row {
+  display: flex; align-items: center; padding: 6px 16px 6px 36px; cursor: pointer;
+  font-size: 0.78rem; color: #94a3b8; transition: all 0.12s; gap: 6px;
+}
+.group-row:hover { background: #263348; color: #e2e8f0; }
+.group-row.active { color: var(--gold); background: #263348; }
+.group-code { font-family: Consolas,monospace; font-size: 0.75rem; color: #60a5fa; width: 44px; flex-shrink: 0; }
+.group-cnt { font-size: 0.68rem; color: #64748b; margin-left: auto; flex-shrink: 0; }
+
+/* 右侧主区域 */
+.main-panel { flex: 1; display: flex; flex-direction: column; background: #f8fafc; overflow: hidden; }
+.main-header {
+  padding: 14px 24px; background: #fff; border-bottom: 1px solid #e2e8f0;
+  display: flex; align-items: center; gap: 14px; flex-shrink: 0;
+}
+.main-header h2 { margin: 0; font-size: 1rem; color: #1e293b; white-space: nowrap; }
+.main-header .badge { font-size: 0.75rem; color: #64748b; white-space: nowrap; }
+.main-search { margin-left: auto; position: relative; }
+.main-search input {
+  width: 280px; padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 6px;
+  font-size: 0.825rem; outline: none; font-family: inherit;
+}
+.main-search input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,91,255,0.08); }
+
+/* 商品列表 */
+.goods-scroll { flex: 1; overflow-y: auto; padding: 16px 24px; }
+.group-section { margin-bottom: 16px; background: #fff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; }
+.group-section.highlight { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,91,255,0.1); }
+.group-head {
+  display: flex; align-items: center; padding: 10px 16px; cursor: pointer;
+  background: #f1f5f9; user-select: none; gap: 8px;
+}
+.group-head:hover { background: #e2e8f0; }
+.group-head .expand-icon { font-size: 0.65rem; color: #94a3b8; transition: transform 0.2s; }
+.group-head .expand-icon.folded { transform: rotate(-90deg); }
+.group-head .gcode { font-weight: 600; color: var(--blue); font-size: 0.85rem; }
+.group-head .gname { font-size: 0.82rem; color: #475569; }
+.group-head .gcnt { font-size: 0.72rem; color: #94a3b8; margin-left: auto; }
+.goods-table { width: 100%; border-collapse: collapse; }
+.goods-table td { padding: 6px 12px; border-bottom: 1px solid #f1f5f9; font-size: 0.8rem; }
+.goods-table tr:hover td { background: #eff6ff; }
+.goods-table .seq { text-align: center; color: #94a3b8; width: 44px; }
+.goods-table .code-cell { text-align: center; font-family: Consolas,monospace; font-size: 0.78rem; width: 90px; color: #475569; }
+.goods-table .group-cell { text-align: center; color: var(--blue); font-weight: 500; width: 60px; }
+.goods-table .name-cell { color: #1e293b; }
+
+/* 空状态 */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #cbd5e1; }
+.empty-state .icon { font-size: 4rem; margin-bottom: 12px; }
+.empty-state p { font-size: 0.9rem; color: #94a3b8; }
+
+/* 无匹配 */
+.no-match { text-align: center; padding: 60px 20px; color: #94a3b8; }
+
+/* 搜索高亮 */
+.search-hl { background: #fef08a; padding: 1px 2px; border-radius: 2px; }
+.non-std-badge { display: inline-block; background: #fff7ed; color: #c2410c; font-size: 0.65rem; padding: 1px 5px; border-radius: 3px; margin-left: 4px; border: 1px solid #fed7aa; vertical-align: middle; }
+
+/* 移动端 */
+@media (max-width: 768px) {
+  .classify-wrap { flex-direction: column; }
+  .sidebar { width: 100%; max-height: 40vh; }
+  .main-header { flex-wrap: wrap; padding: 10px 14px; }
+  .main-header h2 { font-size: 0.9rem; }
+  .main-search { width: 100%; }
+  .main-search input { width: 100%; }
+  .goods-scroll { padding: 10px; }
+  .group-head { padding: 8px 10px; }
+  .goods-table td { padding: 4px 8px; font-size: 0.75rem; }
+}
+</style>
+</head>
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="classifyPage()">
+{% if not embed %}
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商品分类表</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">案件列表</a>
+    <a href="/trademark/case/new">新建案件</a>
+    <a href="/trademark/renewal/new">商标续展</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+{% endif %}
+
+<div class="classify-wrap" x-init="init()">
+  <!-- 左侧类别树 -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h3>商标商品分类表</h3>
+      <div class="sub">NCL 2026 · 45 个类别</div>
+    </div>
+    <div class="sidebar-search">
+      <input type="text" x-model="catSearch" placeholder="搜索类别或类似群..." @input="filterCategories()">
+    </div>
+    <div class="cat-tree" id="catTree">
+      <template x-for="cat in visibleCategories" :key="cat.id">
+        <div class="cat-node">
+          <div class="cat-row"
+               :class="{ active: activeCat === cat.id }"
+               @click="toggleCat(cat.id)">
+            <span class="cat-arrow" :class="{ open: expandedCats[cat.id] }">▶</span>
+            <span class="cat-num" x-text="'第'+cat.id+'类'"></span>
+            <span class="cat-name" x-text="cat.name"></span>
+            <span class="cat-count" x-text="cat.goodsCount || ''"></span>
+          </div>
+          <div class="group-list" :class="{ open: expandedCats[cat.id] }">
+            <template x-for="grp in catGroups[cat.id]" :key="grp.code">
+              <div class="group-row"
+                   :class="{ active: activeGroup === cat.id + '-' + grp.code }"
+                   @click.stop="scrollToGroup(cat.id, grp.code)">
+                <span class="group-code" x-text="grp.code"></span>
+                <span x-text="grp.name || ''"></span>
+                <span class="group-cnt" x-text="grp.count + '项'"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </div>
+  </aside>
+
+  <!-- 右侧主区域 -->
+  <main class="main-panel">
+    <template x-if="!activeCat">
+      <div class="empty-state">
+        <div class="icon">📋</div>
+        <p>从左侧选择商品/服务类别</p>
+        <p style="font-size:0.78rem;margin-top:4px">即可浏览该类别的全部商品项目</p>
+      </div>
+    </template>
+
+    <template x-if="activeCat">
+      <div>
+      <!-- 头部 -->
+      <div class="main-header">
+        <h2>
+          <span x-text="'第' + activeCat + '类'"></span>
+          <span x-text="catNames[activeCat] || ''" style="font-weight:400"></span>
+        </h2>
+        <span class="badge" x-text="'共 ' + groupedGoods.reduce((s,g)=>s+g.items.length,0) + ' 项'"></span>
+        <div class="main-search">
+          <input type="text" x-model="search" placeholder="搜索商品名称 / 编码 / 类似群..." @input="onSearch()">
+        </div>
+      </div>
+
+      <!-- 商品列表（按类似群分组） -->
+      <div class="goods-scroll" id="goodsScroll" @scroll="onGoodsScroll()">
+        <template x-for="(grp, gidx) in groupedGoods" :key="grp.code">
+          <div class="group-section"
+               :id="'grp-'+grp.code"
+               :class="{ highlight: highlightGroup === grp.code }">
+            <div class="group-head" @click="grp.collapsed = !grp.collapsed; groupCollapsed[grp.code] = grp.collapsed">
+              <span class="expand-icon" :class="{ folded: grp.collapsed }">▼</span>
+              <span class="gcode" x-text="grp.code"></span>
+              <span class="gname" x-text="grp.displayName || ''"></span>
+              <span class="gcnt" x-text="grp.items.length + ' 项'"></span>
+            </div>
+            <template x-if="!grp.collapsed">
+              <table class="goods-table">
+                <tbody>
+                  <template x-for="(g, i) in grp.items" :key="g.code">
+                    <tr>
+                      <td class="seq" x-text="grp.startIdx + i + 1"></td>
+                      <td class="code-cell" x-text="g.code"></td>
+                      <td class="group-cell" x-text="g.similar_group"></td>
+                      <td class="name-cell">
+                        <span x-html="highlightMatch(g.name)"></span>
+                        <span class="non-std-badge" x-show="g.code.startsWith('C') || g.code.startsWith('N')">非规范</span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </template>
+          </div>
+        </template>
+        <div class="no-match" x-show="groupedGoods.length === 0 && search">
+          无匹配结果，换个关键词试试
+        </div>
+      </div>
+      </div>
+    </template>
+  </main>
+</div>
+
+<script>
+function classifyPage() {
+  return {
+    activeCat: null,
+    activeGroup: '',
+    highlightGroup: '',
+    search: '',
+    catSearch: '',
+    allGoods: [],
+    groupNames: {},
+    expandedCats: {},
+    groupCollapsed: {},
+    scrollTimeout: null,
+
+    categories: [
+      {id:1,name:'化学原料'},{id:2,name:'颜料油漆'},{id:3,name:'日化用品'},{id:4,name:'工业油脂'},
+      {id:5,name:'药品'},{id:6,name:'金属材料'},{id:7,name:'机械设备'},{id:8,name:'手工器械'},
+      {id:9,name:'科学仪器'},{id:10,name:'医疗器械'},{id:11,name:'卫生洁具'},{id:12,name:'运载工具'},
+      {id:13,name:'军火烟火'},{id:14,name:'珠宝钟表'},{id:15,name:'乐器'},{id:16,name:'办公用品'},
+      {id:17,name:'橡胶制品'},{id:18,name:'皮革皮具'},{id:19,name:'建筑材料'},{id:20,name:'家具'},
+      {id:21,name:'厨具日用'},{id:22,name:'绳网袋篷'},{id:23,name:'纺织纱线'},{id:24,name:'布料床单'},
+      {id:25,name:'服装鞋帽'},{id:26,name:'花边配饰'},{id:27,name:'地毯席垫'},{id:28,name:'玩具'},
+      {id:29,name:'食品'},{id:30,name:'调味茶糖'},{id:31,name:'农林生鲜'},{id:32,name:'饮料啤酒'},
+      {id:33,name:'酒精饮料'},{id:34,name:'烟草'},{id:35,name:'广告销售'},{id:36,name:'金融保险'},
+      {id:37,name:'建筑修理'},{id:38,name:'通讯服务'},{id:39,name:'运输仓储'},{id:40,name:'材料加工'},
+      {id:41,name:'教育娱乐'},{id:42,name:'科技服务'},{id:43,name:'餐饮住宿'},{id:44,name:'医疗园艺'},
+      {id:45,name:'法律'}
+    ],
+
+    get catNames() {
+      var m = {};
+      this.categories.forEach(function(c) { m[c.id] = c.name; });
+      return m;
+    },
+
+    get visibleCategories() {
+      var self = this;
+      if (!this.catSearch.trim()) return this.categories;
+      var q = this.catSearch.trim().toLowerCase();
+      return this.categories.filter(function(c) {
+        if (('第'+c.id+'类').indexOf(q) !== -1) return true;
+        if (c.name.toLowerCase().indexOf(q) !== -1) return true;
+        var grps = self.catGroups[c.id] || [];
+        return grps.some(function(g) { return g.code.indexOf(q) !== -1; });
+      });
+    },
+
+    get catGroups() {
+      var self = this;
+      var map = {};
+      this.categories.forEach(function(cat) {
+        var goods = self.allGoods.filter(function(g) { return g.category === cat.id; });
+        if (goods.length === 0) { map[cat.id] = []; return; }
+        var grpMap = {};
+        goods.forEach(function(g) {
+          var sg = g.similar_group || '—';
+          if (!grpMap[sg]) grpMap[sg] = { code: sg, count: 0, name: '', items: [] };
+          grpMap[sg].count++;
+          grpMap[sg].items.push(g);
+        });
+        var groups = Object.values(grpMap).sort(function(a, b) {
+          return a.code.localeCompare(b.code);
+        });
+        // 使用权大师正式名称
+        groups.forEach(function(g) {
+          g.name = (self.groupNames && self.groupNames[g.code]) || (g.items.length > 0 ? g.items[0].name : '');
+        });
+        map[cat.id] = groups;
+      });
+      return map;
+    },
+
+    get groupedGoods() {
+      var self = this;
+      var goods = this.allGoods.filter(function(g) { return g.category === self.activeCat; });
+      // 搜索过滤
+      if (this.search.trim()) {
+        var q = this.search.trim().toLowerCase();
+        goods = goods.filter(function(g) {
+          return g.name.toLowerCase().indexOf(q) !== -1
+            || g.code.indexOf(q) !== -1
+            || (g.similar_group || '').indexOf(q) !== -1;
+        });
+      }
+      // 按类似群分组
+      var grpMap = {};
+      var order = [];
+      goods.forEach(function(g) {
+        var sg = g.similar_group || '—';
+        if (!grpMap[sg]) {
+          grpMap[sg] = { code: sg, items: [], collapsed: false, displayName: '', startIdx: 0 };
+          order.push(sg);
+        }
+        grpMap[sg].items.push(g);
+      });
+      // 计算全局序号
+      var globalIdx = 0;
+      return order.map(function(sg) {
+        var grp = grpMap[sg];
+        grp.startIdx = globalIdx;
+        globalIdx += grp.items.length;
+        if (self.groupNames && self.groupNames[sg]) grp.displayName = self.groupNames[sg];
+        else if (grp.items.length > 0) grp.displayName = grp.items[0].name;
+        // 从之前的折叠状态恢复
+        if (self.groupCollapsed[sg] !== undefined) grp.collapsed = self.groupCollapsed[sg];
+        return grp;
+      });
+    },
+
+    init() {
+      // 加载类似群名称
+      var self = this;
+      fetch('/trademark/api/group-names').then(function(r){return r.json();}).then(function(d){
+        self.groupNames = d;
+      });
+      // 恢复上次浏览的类别
+      try {
+        var last = localStorage.getItem('classify_last_cat');
+        if (last) {
+          var catId = parseInt(last);
+          if (catId >= 1 && catId <= 45) this.toggleCat(catId);
+        }
+      } catch(e) {}
+    },
+
+    async toggleCat(catId) {
+      var self = this;
+      if (this.activeCat === catId) {
+        // 折叠/展开
+        this.expandedCats[catId] = !this.expandedCats[catId];
+        return;
+      }
+      this.activeCat = catId;
+      this.search = '';
+      this.expandedCats[catId] = true;
+      try { localStorage.setItem('classify_last_cat', catId); } catch(e) {}
+
+      // 检查是否已加载
+      var existing = this.allGoods.some(function(g) { return g.category === catId; });
+      if (!existing) {
+        var resp = await fetch('/trademark/api/goods?category=' + catId);
+        var data = await resp.json();
+        // 去重追加
+        var existingCodes = {};
+        this.allGoods.forEach(function(g) { existingCodes[g.category + '|' + g.code] = true; });
+        data.forEach(function(g) {
+          if (!existingCodes[g.category + '|' + g.code]) self.allGoods.push(g);
+        });
+      }
+      // 滚动到顶部
+      var scrollEl = document.getElementById('goodsScroll');
+      if (scrollEl) scrollEl.scrollTop = 0;
+    },
+
+    scrollToGroup(catId, groupCode) {
+      var self = this;
+      if (this.activeCat !== catId) {
+        this.toggleCat(catId).then(function() {
+          setTimeout(function() { self._scroll(groupCode); }, 150);
+        });
+      } else {
+        this._scroll(groupCode);
+      }
+    },
+
+    _scroll(groupCode) {
+      var el = document.getElementById('grp-' + groupCode);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      this.activeGroup = this.activeCat + '-' + groupCode;
+      this.highlightGroup = groupCode;
+      // 取消所有折叠
+      this.groupCollapsed[groupCode] = false;
+      var self = this;
+      clearTimeout(this.highlightTimeout);
+      this.highlightTimeout = setTimeout(function() { self.highlightGroup = ''; }, 2000);
+    },
+
+    onGoodsScroll() {
+      // 滚动时高亮当前可见群组
+      var self = this;
+      if (this.scrollTimeout) clearTimeout(this.scrollTimeout);
+      this.scrollTimeout = setTimeout(function() {
+        var scrollEl = document.getElementById('goodsScroll');
+        if (!scrollEl) return;
+        var sections = scrollEl.querySelectorAll('.group-section');
+        var top = scrollEl.scrollTop + 80;
+        for (var i = 0; i < sections.length; i++) {
+          var sec = sections[i];
+          if (sec.offsetTop <= top && sec.offsetTop + sec.offsetHeight > top) {
+            var id = sec.id.replace('grp-', '');
+            self.activeGroup = self.activeCat + '-' + id;
+            break;
+          }
+        }
+      }, 100);
+    },
+
+    onSearch() {
+      // 搜索时自动展开所有群组
+      if (this.search.trim()) {
+        var self = this;
+        Object.keys(this.groupCollapsed).forEach(function(k) { self.groupCollapsed[k] = false; });
+      }
+    },
+
+    highlightMatch(text) {
+      if (!this.search.trim()) return text;
+      var q = this.search.trim();
+      var escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      var re = new RegExp('(' + escaped + ')', 'gi');
+      return text.replace(re, '<span class="search-hl">$1</span>');
+    },
+
+    filterCategories() {
+      // 搜索类别时自动展开匹配项
+    }
+  };
+}
+</script>
+</body>
+</html>

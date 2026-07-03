@@ -3,79 +3,471 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>商标上报工具</title>
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css">
+<title>商标上报工具 · 天盛知合</title>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=3">
 </head>
-<body class="bg-page min-h-screen" x-data="caseList()">
-<nav class="navbar">
+<body class="bg-page min-h-screen" x-data="workbench()" x-init="init()">
+<nav class="navbar no-print">
   <div class="navbar-brand"><span class="gold">天盛知合</span> · 商标上报工具</div>
   <div class="navbar-links">
-    <a href="/trademark/case/new">+ 新建案件</a>
-    <span x-show="isAdmin"><a href="/trademark/admin/users">用户管理</a></span>
     <a href="/trademark/logout">退出</a>
   </div>
 </nav>
 
-<div class="page-center">
-<div class="w-full max-w-5xl">
-  <div class="card">
-    <div class="card-header flex justify-between items-center">
-      <span>案件列表 <span class="text-xs" style="color:#9ca3af" x-show="isAdmin">（管理员 · 全部案件可见）</span></span>
-      <a href="/trademark/case/new" class="btn btn-primary btn-sm">+ 新建案件</a>
+<div class="wb-layout">
+  <!-- 左侧导航 -->
+  <aside class="wb-sidebar">
+    <div class="wb-nav-title">工作台</div>
+    <button class="wb-nav-item" :class="activeView==='list'?'active':''" @click="switchView('list')">
+      <span class="wb-nav-icon">📋</span> 全部案件
+    </button>
+    <button class="wb-nav-item" :class="activeView==='newCase'?'active':''" @click="switchView('newCase')">
+      <span class="wb-nav-icon">➕</span> 新建申请
+    </button>
+    <button class="wb-nav-item" :class="activeView==='renewal'?'active':''" @click="switchView('renewal')">
+      <span class="wb-nav-icon">🔄</span> 商标续展
+    </button>
+    <button class="wb-nav-item" :class="activeView==='classify'?'active':''" @click="switchView('classify')">
+      <span class="wb-nav-icon">📂</span> 商品分类表
+    </button>
+    <button class="wb-nav-item" :class="activeView==='alerts'?'active':''" @click="switchView('alerts')">
+      <span class="wb-nav-icon">⏰</span> 续展提醒
+    </button>
+    <button class="wb-nav-item" :class="activeView==='users'?'active':''" @click="switchView('users')" x-show="isAdmin">
+      <span class="wb-nav-icon">👤</span> 用户管理
+    </button>
+  </aside>
+
+  <!-- 右侧内容区 -->
+  <main class="wb-main">
+    <!-- 续展提醒卡片 -->
+    <div class="wb-alert-cards" x-show="activeView!=='alerts'">
+      <div class="alert-card alert-yellow" x-show="alertData.renewal_period.length">
+        <span class="alert-icon">🟡</span>
+        <span>续展期内：<strong x-text="alertData.renewal_period.length"></strong> 件</span>
+      </div>
+      <div class="alert-card alert-red" x-show="alertData.expired.length">
+        <span class="alert-icon">🔴</span>
+        <span>已过期：<strong x-text="alertData.expired.length"></strong> 件</span>
+      </div>
     </div>
-    <table class="table" x-cloak>
-      <thead>
-        <tr>
-          <th>案件编号</th>
-          <th x-show="isAdmin">所属用户</th>
-          <th>申请人</th>
-          <th>商标名称</th>
-          <th>类别</th>
-          <th>状态</th>
-          <th>商品</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <template x-if="cases.length===0">
-          <tr><td colspan="8" class="text-center text-gray-400 py-12">暂无案件，点击右上角「新建案件」开始</td></tr>
-        </template>
-        <template x-for="c in cases" :key="c.id">
-          <tr>
-            <td class="font-medium" x-text="c.case_no"></td>
-            <td x-show="isAdmin" x-text="c.owner_name||'-'" style="color:#9ca3af;font-size:0.8rem"></td>
-            <td x-text="c.applicant_name||'-'"></td>
-            <td x-text="c.trademark_name||'-'"></td>
-            <td x-text="c.category||'-'"></td>
-            <td><span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'"></span></td>
-            <td x-text="c.item_count+' 项'"></td>
-            <td class="space-x-2">
-              <a :href="'/trademark/case/'+c.id" class="link text-sm">编辑</a>
-              <a :href="'/trademark/case/'+c.id+'/goods'" class="link-green text-sm">选商品</a>
-              <a :href="'/trademark/case/'+c.id+'/confirm'" class="link-purple text-sm">确认书</a>
-              <a :href="'/trademark/api/case/'+c.id+'/export'" class="link-orange text-sm">导出</a>
-              <button @click="deleteCase(c.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
-            </td>
-          </tr>
-        </template>
-      </tbody>
-    </table>
-  </div>
-</div>
+
+    <!-- 视图 1：案件列表 -->
+    <div x-show="activeView==='list'" x-cloak>
+      <div class="card">
+        <div class="card-header flex justify-between items-center">
+          <span>案件列表 <span class="text-xs" style="color:#9ca3af" x-show="isAdmin">（管理员 · 全部案件可见）</span></span>
+          <button class="btn btn-primary btn-sm" @click="switchView('newCase')">+ 新建案件</button>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>案件编号</th>
+              <th>类型</th>
+              <th x-show="isAdmin">所属用户</th>
+              <th>申请人 / 商标名称</th>
+              <th>类别</th>
+              <th>状态</th>
+              <th>商品</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-if="cases.length===0">
+              <tr><td colspan="8" class="text-center text-gray-400 py-12">暂无案件，点击右上角「新建案件」开始</td></tr>
+            </template>
+            <template x-for="c in cases" :key="c.id">
+              <tr>
+                <td><span class="case-no" x-text="c.case_no"></span></td>
+                <td>
+                  <span :class="(c.case_type||'new')==='renewal'?'tag-renewal':'tag-new'" x-text="(c.case_type||'new')==='renewal'?'续展':'新申请'"></span>
+                </td>
+                <td x-show="isAdmin" x-text="c.owner_name||'-'" style="color:#9ca3af;font-size:0.8rem"></td>
+                <td>
+                  <div class="font-medium" x-text="c.applicant_name||'-'"></div>
+                  <div style="color:#6b7280;font-size:0.8rem" x-text="c.trademark_name||'-'"></div>
+                </td>
+                <td x-text="c.categories||'-'" style="font-size:0.8rem"></td>
+                <td><span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'"></span></td>
+                <td x-text="c.item_count+' 项'"></td>
+                <td class="wb-actions">
+                  <a :href="'/trademark/case/'+c.id" class="link text-sm">编辑</a>
+                  <span class="act-sep">·</span>
+                  <a :href="'/trademark/case/'+c.id+'/goods'" class="link-green text-sm">商品</a>
+                  <span class="act-sep">·</span>
+                  <a :href="'/trademark/case/'+c.id+'/confirm'" class="link-purple text-sm">确认书</a>
+                  <span class="act-sep">·</span>
+                  <a :href="'/trademark/api/case/'+c.id+'/export'" class="link-orange text-sm">导出</a>
+                  <span class="act-sep">·</span>
+                  <button @click="deleteCase(c.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 视图 2-4：iframe 嵌入 -->
+    <div x-show="activeView==='newCase'||activeView==='renewal'||activeView==='classify'||activeView==='users'" x-cloak>
+      <div class="wb-iframe-wrap">
+        <iframe :src="iframeSrc" id="wbIframe" @load="onIframeLoad()" class="wb-iframe"></iframe>
+      </div>
+    </div>
+
+    <!-- 视图 5：续展提醒面板 -->
+    <div x-show="activeView==='alerts'" x-cloak>
+      <div class="card">
+        <div class="card-header flex justify-between items-center">
+          <span>续展监控面板</span>
+          <div class="flex gap-2">
+            <button class="btn btn-orange btn-sm" @click="showImport=true; importMsg=''">导入 Excel</button>
+            <button class="btn btn-primary btn-sm" @click="showAddForm=true">+ 添加商标</button>
+            <button class="btn btn-outline btn-sm" @click="loadAlerts(); loadMonitor()">刷新</button>
+          </div>
+        </div>
+
+        <!-- 统计摘要 -->
+        <div class="p-4 flex gap-3">
+          <div class="stat-box stat-yellow">
+            <div class="stat-num" x-text="alertData.renewal_period.length"></div>
+            <div class="stat-label">续展期内</div>
+          </div>
+          <div class="stat-box stat-red">
+            <div class="stat-num" x-text="alertData.expired.length"></div>
+            <div class="stat-label">已过期</div>
+          </div>
+          <div class="stat-box stat-gray">
+            <div class="stat-num" x-text="monitorList.filter(m=>m.status==='discarded').length"></div>
+            <div class="stat-label">已放弃</div>
+          </div>
+        </div>
+
+        <!-- 导入弹窗 -->
+        <div x-show="showImport" class="p-4 border-t" style="background:#fffbeb">
+          <p class="text-sm mb-3" style="color:#92400e">导入前请先<a href="/trademark/api/renewal-monitor/template" class="link-orange">下载模板</a>。模板格式与天眼查导出的"商标信息.xlsx"一致，从天眼查下载后直接导入即可，无需手动调整列序。</p>
+          <div class="flex gap-3 items-end">
+            <div class="flex-1">
+              <label class="form-label">选择 Excel 文件（.xlsx）</label>
+              <input type="file" accept=".xlsx" @change="handleImportFile($event)" class="form-input">
+            </div>
+            <a href="/trademark/api/renewal-monitor/template" class="btn btn-outline btn-sm" style="white-space:nowrap">下载模板</a>
+            <button class="btn btn-orange" @click="doImport()" :disabled="!importFile">
+              <span x-text="importing?'导入中...':'确认导入'"></span>
+            </button>
+            <button class="btn btn-outline btn-sm" @click="showImport=false">取消</button>
+          </div>
+          <p x-show="importMsg" class="text-sm mt-2" :style="importOk?'color:#15803d':'color:#dc2626'" x-text="importMsg"></p>
+        </div>
+
+        <!-- 添加弹窗 -->
+        <div x-show="showAddForm" class="p-4 border-t" style="background:#f0fdf4">
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="form-label">商标注册号 <span style="color:#ef4444">*</span></label>
+              <input type="text" x-model="addForm.registration_no" class="form-input" placeholder="如：12345678">
+            </div>
+            <div>
+              <label class="form-label">商标名称</label>
+              <input type="text" x-model="addForm.trademark_name" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">类别</label>
+              <input type="text" x-model="addForm.category" class="form-input" placeholder="如：25,35">
+            </div>
+            <div>
+              <label class="form-label">申请人</label>
+              <input type="text" x-model="addForm.applicant_name" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">申请人地址</label>
+              <input type="text" x-model="addForm.applicant_address" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">注册日期</label>
+              <input type="date" x-model="addForm.registration_date" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">专用权截止日</label>
+              <input type="date" x-model="addForm.expiry_date" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">商品/服务</label>
+              <input type="text" x-model="addForm.goods" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">代理机构</label>
+              <input type="text" x-model="addForm.agent_org" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">备注</label>
+              <input type="text" x-model="addForm.notes" class="form-input">
+            </div>
+            <div class="flex items-end gap-2">
+              <button class="btn btn-primary" @click="addMonitor()">添加</button>
+              <button class="btn btn-outline btn-sm" @click="showAddForm=false; resetAddForm()">取消</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 监控列表 -->
+        <table class="table">
+          <thead>
+            <tr>
+              <th>注册号</th>
+              <th>商标名称</th>
+              <th>类别</th>
+              <th>申请人</th>
+              <th>地址</th>
+              <th>注册日期</th>
+              <th>截止日期</th>
+              <th>商品/服务</th>
+              <th>代理机构</th>
+              <th>状态</th>
+              <th>备注</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-if="monitorList.length===0">
+              <tr><td colspan="12" class="text-center text-gray-400 py-8">暂无监控记录，请导入 Excel 或手动添加</td></tr>
+            </template>
+            <template x-for="m in monitorList" :key="m.id">
+              <tr :class="rowClass(m)">
+                <td class="font-medium" x-text="m.registration_no"></td>
+                <td x-text="m.trademark_name||'-'"></td>
+                <td x-text="m.category||'-'"></td>
+                <td>
+                  <span x-show="!editing[m.id]||!editing[m.id].applicant_name"
+                        :class="(!m.applicant_name||m.applicant_name.trim()==='') ? 'text-red-600 cursor-pointer border-b border-dashed border-red-400' : 'cursor-pointer'"
+                        @click="startEdit(m.id,'applicant_name')"
+                        x-text="m.applicant_name||'未填写'"></span>
+                  <input x-show="editing[m.id]&&editing[m.id].applicant_name"
+                         :id="'edit-applicant_name-'+m.id"
+                         type="text" x-model="m.applicant_name" class="form-input text-sm"
+                         @blur="saveEdit(m.id,'applicant_name')"
+                         @keydown.enter="saveEdit(m.id,'applicant_name')" style="width:100px">
+                </td>
+                <td x-text="m.applicant_address||'-'" style="font-size:0.8rem;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" :title="m.applicant_address"></td>
+                <td x-text="m.registration_date||'-'"></td>
+                <td :class="expiryClass(m)"><strong x-text="m.expiry_date||'-'"></strong></td>
+                <td x-text="m.goods||'-'" style="font-size:0.75rem;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" :title="m.goods"></td>
+                <td>
+                  <span x-show="!editing[m.id]||!editing[m.id].agent_org"
+                        :class="(!m.agent_org||m.agent_org.trim()==='') ? 'text-red-600 cursor-pointer border-b border-dashed border-red-400' : 'cursor-pointer'"
+                        @click="startEdit(m.id,'agent_org')"
+                        x-text="m.agent_org||'未填写'"></span>
+                  <input x-show="editing[m.id]&&editing[m.id].agent_org"
+                         :id="'edit-agent_org-'+m.id"
+                         type="text" x-model="m.agent_org" class="form-input text-sm"
+                         @blur="saveEdit(m.id,'agent_org')"
+                         @keydown.enter="saveEdit(m.id,'agent_org')" style="width:100px">
+                </td>
+                <td x-text="m.status==='discarded'?'已放弃':'监控中'"></td>
+                <td x-text="m.notes||'-'" style="font-size:0.8rem;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td>
+                <td class="space-x-2">
+                  <button x-show="m.status!=='discarded'" @click="discardMonitor(m.id)" class="link text-sm" style="background:none;border:none;cursor:pointer">放弃</button>
+                  <button x-show="m.status==='discarded'" @click="restoreMonitor(m.id)" class="link-green text-sm" style="background:none;border:none;cursor:pointer">恢复</button>
+                  <button @click="deleteMonitor(m.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
 </div>
 
 <script>
-function caseList() {
+function workbench() {
   return {
     cases: {{ cases|tojson|safe }},
     isAdmin: {{ 'true' if user.role == 'admin' else 'false' }},
+    activeView: 'list',
+    iframeSrc: '',
+    alertData: {renewal_period: [], expired: []},
+    monitorList: [],
+    // 导入
+    showImport: false, importFile: null, importMsg: '', importOk: false, importing: false,
+    // 添加
+    showAddForm: false,
+    addForm: {registration_no:'',trademark_name:'',category:'',applicant_name:'',applicant_address:'',registration_date:'',expiry_date:'',goods:'',agent_org:'',notes:''},
+    editing: {},
+
+    init() {
+      this.loadAlerts();
+    },
+
+    switchView(view) {
+      this.activeView = view;
+      if (view === 'newCase') {
+        this.iframeSrc = '/trademark/case/new?embed=1';
+      } else if (view === 'renewal') {
+        this.iframeSrc = '/trademark/renewal/new?embed=1';
+      } else if (view === 'classify') {
+        this.iframeSrc = '/trademark/classify?embed=1';
+      } else if (view === 'users') {
+        this.iframeSrc = '/trademark/admin/users?embed=1';
+      } else if (view === 'alerts') {
+        this.loadAlerts();
+        this.loadMonitor();
+      } else if (view === 'list') {
+        this.refreshCases();
+      }
+    },
+
+    onIframeLoad() {
+      var self = this;
+      try {
+        document.getElementById('wbIframe').contentWindow.addEventListener('message', function(e) {
+          if (e.data === 'case-saved') {
+            self.refreshCases();
+            self.loadAlerts();
+          }
+        });
+      } catch(e) {}
+    },
+
+    startEdit(id, field) {
+      if (!this.editing[id]) this.editing[id] = {};
+      this.editing[id][field] = true;
+      var self = this;
+      this.(function() {
+        var el = document.getElementById('edit-'+field+'-'+id);
+        if (el) el.focus();
+      });
+    },
+    async saveEdit(id, field) {
+      if (!this.editing[id]) return;
+      this.editing[id][field] = false;
+      var m = this.monitorList.find(function(x) { return x.id === id; });
+      if (!m) return;
+      var payload = {};
+      payload[field] = m[field];
+      await fetch('/trademark/api/renewal-monitor/'+id, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+    },
+
+    async refreshCases() {
+      var r = await fetch('/trademark/api/cases');
+      if (r.ok) this.cases = await r.json();
+    },
+
+    async loadAlerts() {
+      var r = await fetch('/trademark/api/renewal-alerts');
+      if (r.ok) this.alertData = await r.json();
+    },
+
+    async loadMonitor() {
+      var r = await fetch('/trademark/api/renewal-monitor');
+      if (r.ok) this.monitorList = await r.json();
+    },
+
     async deleteCase(id) {
       if (!confirm('确定删除这个案件吗？删除后不可恢复。')) return;
       await fetch('/trademark/api/case/'+id, {method:'DELETE'});
       this.cases = this.cases.filter(c => c.id !== id);
+    },
+
+    // 续展监控操作
+    rowClass(m) {
+      if (m.status === 'discarded') return 'row-discarded';
+      if (!m.expiry_date) return '';
+      var today = new Date().toISOString().slice(0,10);
+      if (m.expiry_date < today) return 'row-expired';
+      var oneYear = new Date(Date.now()+365*86400000).toISOString().slice(0,10);
+      if (m.expiry_date <= oneYear) return 'row-renewal';
+      return '';
+    },
+
+    expiryClass(m) {
+      if (m.status === 'discarded') return '';
+      if (!m.expiry_date) return '';
+      var today = new Date().toISOString().slice(0,10);
+      if (m.expiry_date < today) return 'text-red font-bold';
+      var oneYear = new Date(Date.now()+365*86400000).toISOString().slice(0,10);
+      if (m.expiry_date <= oneYear) return 'text-orange font-bold';
+      return '';
+    },
+
+    handleImportFile(e) {
+      this.importFile = e.target.files[0];
+      this.importMsg = '';
+    },
+
+    async doImport() {
+      if (!this.importFile) return;
+      this.importing = true;
+      this.importMsg = '';
+      var fd = new FormData();
+      fd.append('file', this.importFile);
+      var r = await fetch('/trademark/api/renewal-monitor/import', {method:'POST', body:fd});
+      var d = await r.json();
+      if (d.ok) {
+        this.importMsg = '导入完成！新增 ' + d.imported + ' 条，更新 ' + d.updated + ' 条';
+        this.importOk = true;
+        this.importFile = null;
+        this.loadAlerts();
+        this.loadMonitor();
+      } else {
+        this.importMsg = d.error || '导入失败';
+        this.importOk = false;
+      }
+      this.importing = false;
+    },
+
+    async addMonitor() {
+      if (!this.addForm.registration_no.trim()) return;
+      var r = await fetch('/trademark/api/renewal-monitor', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(this.addForm)
+      });
+      var d = await r.json();
+      if (d.ok) {
+        this.showAddForm = false;
+        this.resetAddForm();
+        this.loadAlerts();
+        this.loadMonitor();
+      }
+    },
+
+    resetAddForm() {
+      this.addForm = {registration_no:'',trademark_name:'',category:'',applicant_name:'',applicant_address:'',registration_date:'',expiry_date:'',goods:'',agent_org:'',notes:''};
+    },
+
+    async discardMonitor(id) {
+      await fetch('/trademark/api/renewal-monitor/'+id, {
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({status:'discarded'})
+      });
+      this.loadAlerts();
+      this.loadMonitor();
+    },
+
+    async restoreMonitor(id) {
+      await fetch('/trademark/api/renewal-monitor/'+id, {
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({status:'active'})
+      });
+      this.loadAlerts();
+      this.loadMonitor();
+    },
+
+    async deleteMonitor(id) {
+      if (!confirm('确定删除此监控记录吗？')) return;
+      await fetch('/trademark/api/renewal-monitor/'+id, {method:'DELETE'});
+      this.monitorList = this.monitorList.filter(m => m.id !== id);
+      this.loadAlerts();
     }
-  }
+  };
 }
 </script>
 </body>

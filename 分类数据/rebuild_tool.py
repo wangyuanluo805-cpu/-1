@@ -5,7 +5,7 @@ from openpyxl.formatting.rule import CellIsRule
 from openpyxl.worksheet.datavalidation import DataValidation
 
 # Load new database
-wb_db = openpyxl.load_workbook('/root/trademark-tool/goods_database_new.xlsx', data_only=True)
+wb_db = openpyxl.load_workbook('/opt/trademark-web/分类数据/goods_database_new.xlsx', data_only=True)
 ws_db = wb_db['商品数据库']
 db_data = []
 for row in ws_db.iter_rows(min_row=2, values_only=True):

@@ -4,19 +4,47 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>选择商品 — {{ case.case_no }}</title>
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css">
+<script src="/trademark/static/js/alpine.min.js?v=2" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=4">
 <style>
-.search-hero { padding: 16px 20px; }
-.search-input-lg { width: 100%; padding: 14px 20px; font-size: 1.05rem; border: 2px solid #d1d5db; border-radius: 10px; transition: all 0.2s; }
+.search-hero { padding: 12px 16px; }
+.search-input-lg { width: 100%; padding: 10px 16px; font-size: 1rem; border: 2px solid #d1d5db; border-radius: 8px; transition: all 0.2s; }
 .search-input-lg:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(0,91,255,0.08); }
-.smart-btn { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 0.9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.smart-btn { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .smart-btn:hover { background: linear-gradient(135deg, #d97706, #b45309); }
 .smart-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .similar-badge { display: inline-block; background: #fef3c7; color: #92400e; font-size: 0.65rem; padding: 1px 6px; border-radius: 3px; margin-left: 4px; }
+.non-std-badge { display: inline-block; background: #fff7ed; color: #c2410c; font-size: 0.65rem; padding: 1px 5px; border-radius: 3px; margin-left: 4px; border: 1px solid #fed7aa; vertical-align: middle; }
+.cat-tab { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; cursor: pointer; border: none; transition: all 0.15s; white-space: nowrap; }
+.cat-tab.active { background: var(--blue); color: #fff; font-weight: 600; }
+.cat-tab.inactive { background: #e8f0fe; color: var(--blue); }
+.cat-tab.inactive:hover { background: #d0e0fd; }
+.cat-tab.all-tab { font-weight: 600; }
+.cat-tab .remove-cat { opacity: 0.6; margin-left: 2px; cursor: pointer; font-size: 1.1rem; line-height: 1; }
+.cat-tab .remove-cat:hover { opacity: 1; }
+.cat-tab.active .remove-cat { color: rgba(255,255,255,0.8); }
+
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 12px; width: 680px; max-height: 80vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 1rem; }
+.modal-body { padding: 16px 20px; overflow-y: auto; flex: 1; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; gap: 8px; }
+.modal-close { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #9ca3af; }
+.modal-close:hover { color: #333; }
+
+.cat-check-label { display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 4px; font-size: 0.78rem; cursor: pointer; }
+.cat-check-label.checked { background: #eff6ff; font-weight: 500; }
+.cat-check-label input { accent-color: var(--blue); }
+
+.add-cat-btn { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; cursor: pointer; border: 2px dashed #d1d5db; background: transparent; color: #6b7280; transition: all 0.15s; white-space: nowrap; }
+.add-cat-btn:hover { border-color: var(--blue); color: var(--blue); background: #f0f5ff; }
+
+.empty-state { padding: 60px 20px; text-align: center; color: #9ca3af; }
+.empty-state p { margin-bottom: 16px; font-size: 0.95rem; }
 </style>
 </head>
-<body class="bg-page" x-data="goodsPicker()" x-init="init({{ case.id }}, {{ selected_codes|tojson }})">
+<body class="bg-page" x-data="goodsPicker()" x-init="init(window.__caseId, window.__selectedCodes, window.__caseCats)">
+<script>window.__caseId = {{ case.id }}; window.__selectedCodes = {{ selected_codes|tojson }}; window.__caseCats = {{ case.categories|tojson }};</script>
 <nav class="navbar">
   <div class="navbar-brand">
     <a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a>
@@ -29,32 +57,55 @@
 </nav>
 
 <div class="flex gap-4 px-4 py-4" style="height:calc(100vh - 56px);max-width:1400px;margin:0 auto;">
+
+  <!-- ===== 左侧：商品列表 ===== -->
   <div class="flex-1 flex flex-col card overflow-hidden">
-    <!-- 搜索区域 -->
+
+    <!-- 类别标签栏 -->
+    <div class="px-4 py-2 border-b flex flex-wrap items-center gap-1.5" style="flex-shrink:0">
+      <button @click="activeCategory='';search='';page=0"
+        class="cat-tab all-tab" :class="activeCategory===''?'active':'inactive'">全部</button>
+      <template x-for="cat in caseCategories" :key="cat">
+        <button @click="activeCategory=(activeCategory===String(cat)?'':String(cat));search='';page=0"
+          class="cat-tab" :class="activeCategory===String(cat)?'active':'inactive'">
+          <span x-text="'第'+cat+'类 '+getCatName(cat)"></span>
+          <span class="remove-cat" @click.stop="removeCategory(cat)" title="删除此类别">&times;</span>
+        </button>
+      </template>
+      <button @click="openAddCategory()" style="display:inline-flex;align-items:center;gap:2px;padding:5px 10px;border-radius:6px;font-size:0.82rem;cursor:pointer;border:1.5px solid var(--blue);background:#fff;color:var(--blue);white-space:nowrap;transition:all 0.15s"
+        onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='#fff'">+ 添加类别</button>
+    </div>
+
+    <!-- 搜索+推荐 -->
     <div class="search-hero border-b">
-      <div class="flex gap-3 items-start">
+      <div class="flex gap-2 items-start">
         <div class="flex-1">
-          <input type="text" x-model="search" @input="page=0" placeholder="搜索商品名称、编码、类别、类似群..." class="search-input-lg">
-          <div class="flex flex-wrap gap-1 mt-2">
-            <template x-for="cat in categories" :key="cat">
-              <button @click="filterCategory=(filterCategory===cat?'':cat);page=0"
-                :style="filterCategory===cat?'background:var(--blue);color:#fff':'background:#f1f5f9;color:#64748b'"
-                class="px-2 py-0.5 rounded text-xs border-0 cursor-pointer" x-text="'第'+cat+'类'"></button>
-            </template>
-          </div>
+          <input type="text" x-model="search" @input="page=0" placeholder="搜索商品名称、编码、类似群..." class="search-input-lg">
         </div>
-        <button @click="smartRecommend()" :disabled="smartLoading" class="smart-btn">
+        <button @click="smartRecommend()" :disabled="smartLoading || !activeCategory" class="smart-btn">
           <span x-show="!smartLoading">智能推荐</span>
           <span x-show="smartLoading">推荐中...</span>
         </button>
       </div>
-      <p class="text-xs mt-1" style="color:#9ca3af">智能推荐：每个类别自动选取10个覆盖最广的类似群，每个类似群选含义最广的商品</p>
+      <p class="text-xs mt-1" style="color:#9ca3af" x-show="!activeCategory">提示：选择一个类别标签后可启用智能推荐</p>
+      <p class="text-xs mt-1" style="color:#9ca3af" x-show="activeCategory">智能推荐：自动选取10个覆盖最广的类似群，每群选含义最广的商品</p>
     </div>
 
     <!-- 商品列表 -->
-    <div class="flex-1 overflow-y-auto px-3 py-1" x-cloak>
+    <template x-if="caseCategories.length===0">
+      <div class="empty-state flex-1 flex flex-col items-center justify-center">
+        <p>尚未添加注册类别</p>
+        <button @click="openAddCategory()" class="btn btn-primary">+ 添加类别</button>
+      </div>
+    </template>
+
+    <div class="flex-1 overflow-y-auto px-3 py-1" x-show="caseCategories.length>0" x-cloak>
       <template x-if="filtered.length===0">
-        <p class="text-gray-400 text-center py-8 text-sm">无匹配商品</p>
+        <p class="text-gray-400 text-center py-8 text-sm">
+          <span x-show="search">无匹配商品</span>
+          <span x-show="!search && activeCategory">该类别暂无商品数据</span>
+          <span x-show="!search && !activeCategory">请选择类别或搜索商品</span>
+        </p>
       </template>
       <template x-for="g in paged" :key="g.code">
         <div class="flex items-center py-1.5 border-b text-sm goods-row" style="border-color:#f1f5f9">
@@ -63,13 +114,14 @@
           <span class="w-12 text-gray-400 text-xs flex-shrink-0" x-text="g.similar_group"></span>
           <span class="w-16 text-gray-400 text-xs flex-shrink-0" x-text="g.code"></span>
           <span class="flex-1" x-text="g.name"></span>
+          <span class="non-std-badge" x-show="g.code.startsWith('C') || g.code.startsWith('N')">非规范</span>
           <span class="similar-badge" x-show="similarHints[g.code]" x-text="similarHints[g.code]"></span>
         </div>
       </template>
     </div>
 
     <!-- 分页 -->
-    <div class="px-3 py-2 border-t flex justify-between items-center text-sm text-gray-500" x-show="filtered.length > pageSize">
+    <div class="px-3 py-2 border-t flex justify-between items-center text-sm text-gray-500" x-show="filtered.length > pageSize && caseCategories.length>0">
       <span x-text="'共 '+filtered.length+' 条'"></span>
       <div class="flex gap-1">
         <button @click="page=0" :disabled="page===0" class="btn-outline btn-sm" style="padding:0.15rem 0.5rem;font-size:0.75rem">首页</button>
@@ -81,13 +133,16 @@
     </div>
   </div>
 
-  <!-- 右侧已选面板 -->
+  <!-- ===== 右侧已选面板 ===== -->
   <div class="w-80 card flex flex-col overflow-hidden flex-shrink-0">
     <div class="card-header flex justify-between items-center">
-      <span>已选商品</span>
+      <span x-text="'已选商品'+(activeCategory?' · 第'+activeCategory+'类':' · 全部')"></span>
       <div class="flex items-center gap-2">
-        <button @click="clearAll()" class="text-xs text-red hover:underline" style="background:none;border:none;cursor:pointer" x-show="selectedCount>0">清空全部</button>
+        <button @click="clearActive()" class="text-xs text-red hover:underline" style="background:none;border:none;cursor:pointer" x-show="selectedCount>0">
+          <span x-text="activeCategory?'清空本类':'清空全部'"></span>
+        </button>
         <span :class="selectedCount>10?'text-red font-bold':'text-gray-500'" x-text="selectedCount+' 项'"></span>
+        <span class="text-gray-400 text-xs" x-show="activeCategory && selectedTotalCount !== selectedCount" x-text="'/ '+selectedTotalCount+' 项'"></span>
       </div>
     </div>
     <p x-show="selectedCount>10" class="px-4 py-1 text-xs text-red font-medium">超出10项将产生额外费用</p>
@@ -95,23 +150,21 @@
       <template x-if="selectedList.length===0">
         <p class="text-gray-400 text-center py-8 text-xs">请在左侧勾选商品</p>
       </template>
-      <template x-for="g in selectedList" :key="g.code">
+      <template x-for="(g, idx) in selectedList" :key="g.code">
         <div class="flex items-center justify-between py-1 text-xs border-b" style="border-color:#f1f5f9">
-          <span class="text-gray-500 w-8" x-text="g.category"></span>
-          <span class="flex-1 truncate ml-1" x-text="g.name"></span>
+          <span class="text-gray-500 w-10 flex-shrink-0" x-text="g.category+'类'"></span>
+          <span class="text-gray-400 w-10 flex-shrink-0" x-text="g.similar_group"></span>
+          <span class="flex-1 truncate ml-1">
+            <span x-text="g.name"></span>
+            <span class="non-std-badge" x-show="g.code && (g.code.startsWith('C') || g.code.startsWith('N'))">非规范</span>
+            <span x-show="idx === selectedList.length - 1" class="text-gray-500 ml-1">(截止)</span>
+          </span>
           <button @click="toggle(g)" class="text-red hover:underline ml-2 flex-shrink-0" style="background:none;border:none;cursor:pointer;font-size:1rem">&times;</button>
         </div>
       </template>
     </div>
-    <!-- 近似群提示 -->
-    <div class="px-3 py-2 border-t" x-show="similarAlerts.length > 0">
-      <p class="text-xs font-bold" style="color:#92400e">近似群/交叉检索提示：</p>
-      <template x-for="alert in similarAlerts.slice(0, 5)" :key="alert.group">
-        <p class="text-xs mt-1" style="color:#92400e;line-height:1.4" x-text="alert.text"></p>
-      </template>
-      <p class="text-xs mt-1" style="color:#9ca3af" x-show="similarAlerts.length > 5" x-text="'...及其他 '+(similarAlerts.length-5)+' 条提示'"></p>
-    </div>
     <div class="p-3 border-t space-y-2">
+      <a :href="'/trademark/case/'+caseId" class="btn btn-outline w-full">上一步：编辑案件信息</a>
       <button @click="saveItems()" class="btn btn-primary w-full" :disabled="saving">
         <span x-show="!saving">保存选择</span><span x-show="saving">保存中...</span>
       </button>
@@ -121,70 +174,206 @@
   </div>
 </div>
 
+<!-- ===== 类别选择弹窗 ===== -->
+<div class="modal-overlay" x-show="showCategoryModal" @click.self="showCategoryModal=false" x-cloak>
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>选择注册类别</span>
+      <button @click="showCategoryModal=false" class="modal-close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">
+        <template x-for="cat in categoryOptions" :key="cat[0]">
+          <label class="cat-check-label" :class="modalCategories.includes(cat[0])?'checked':''">
+            <input type="checkbox" :value="cat[0]" x-model="modalCategories">
+            <span x-text="'第'+cat[0]+'类'+cat[1]"></span>
+          </label>
+        </template>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span class="flex-1 text-xs text-gray-500" x-text="'已选 '+modalCategories.length+' 个类别'"></span>
+      <button @click="showCategoryModal=false" class="btn btn-outline btn-sm">取消</button>
+      <button @click="saveCategories()" class="btn btn-primary btn-sm">确认</button>
+    </div>
+  </div>
+</div>
+
 <script>
 function goodsPicker() {
   return {
-    caseId: null, goods: [], search: '', filterCategory: '', selected: {}, page: 0, pageSize: 50, saving: false,
-    smartLoading: false, similarHints: {}, similarAlerts: [],
-    get filtered() { let g=this.goods; const s=this.search.toLowerCase(); if(s) g=g.filter(x=>x.name.toLowerCase().includes(s)||x.code.includes(s)||String(x.category).includes(s)||x.similar_group.includes(s)); if(this.filterCategory) g=g.filter(x=>x.category===this.filterCategory); return g; },
-    get totalPages() { return Math.max(1,Math.ceil(this.filtered.length/this.pageSize)); },
-    get paged() { return this.filtered.slice(this.page*this.pageSize,(this.page+1)*this.pageSize); },
-    get selectedCount() { return Object.keys(this.selected).length; },
-    get selectedList() { return Object.entries(this.selected).filter(([k,v])=>v).map(([k])=>this.goods.find(g=>g.code===k)).filter(Boolean); },
-    get categories() { const cats=new Set(); this.goods.forEach(g=>cats.add(g.category)); return [...cats].sort((a,b)=>a-b); },
-    init(caseId,selectedCodes) { this.caseId=caseId; selectedCodes.forEach(c=>{this.selected[c]=true}); fetch('/trademark/api/goods').then(r=>r.json()).then(d=>{this.goods=d}); },
-    toggle(g) { if(this.selected[g.code]) delete this.selected[g.code]; else this.selected[g.code]=true; this.selected={...this.selected}; this.checkSimilar(); },
-    async checkSimilar() {
-      var selected = this.selectedList;
-      if (selected.length === 0) { this.similarAlerts = []; this.similarHints = {}; return; }
-      var groups = [...new Set(selected.map(function(x){ return x.similar_group; }).filter(Boolean))];
-      if (groups.length === 0) return;
-      try {
-        var r = await fetch('/trademark/api/similar-groups', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({groups:groups})});
-        var d = await r.json();
-        var hints = {};
-        var alerts = [];
-        var selectedGroups = new Set(groups);
-        (d.similar || []).forEach(function(s) {
-          if (s.group1 !== s.group2) {
-            var other = selectedGroups.has(s.group1) ? s.group2 : (selectedGroups.has(s.group2) ? s.group1 : null);
-            if (other) {
-              alerts.push({group: other, text: '第'+s.category+'类 '+other+'群 与已选商品存在交叉检索/近似关系'});
-            }
-            selected.forEach(function(g) {
-              if (g.similar_group === s.group1 || g.similar_group === s.group2) {
-                hints[g.code] = '近似';
-              }
-            });
-          }
-        });
-        this.similarHints = hints;
-        var seen = {};
-        this.similarAlerts = alerts.filter(function(a){ if (seen[a.group]) return false; seen[a.group]=true; return true; });
-      } catch(e) { console.error('similar check failed', e); }
+    caseId: null, goods: [], search: '', activeCategory: '', selected: {}, page: 0, pageSize: 50, saving: false,
+    smartLoading: false, similarHints: {}, caseCategories: [], groupNames: {},
+    showCategoryModal: false, modalCategories: [],
+
+    categoryOptions: [
+      [1,'化学原料'],[2,'颜料油漆'],[3,'日化用品'],[4,'工业油脂'],[5,'药品'],[6,'金属材料'],
+      [7,'机械设备'],[8,'手工器械'],[9,'科学仪器'],[10,'医疗器械'],[11,'卫生洁具'],[12,'运载工具'],
+      [13,'军火烟火'],[14,'珠宝钟表'],[15,'乐器'],[16,'办公用品'],[17,'橡胶制品'],[18,'皮革皮具'],
+      [19,'建筑材料'],[20,'家具'],[21,'厨具日用'],[22,'绳网袋篷'],[23,'纺织纱线'],[24,'布料床单'],
+      [25,'服装鞋帽'],[26,'花边配饰'],[27,'地毯席垫'],[28,'玩具'],[29,'食品'],[30,'调味茶糖'],
+      [31,'农林生鲜'],[32,'饮料啤酒'],[33,'酒精饮料'],[34,'烟草'],[35,'广告销售'],[36,'金融保险'],
+      [37,'建筑修理'],[38,'通讯服务'],[39,'运输仓储'],[40,'材料加工'],[41,'教育娱乐'],[42,'科技服务'],
+      [43,'餐饮住宿'],[44,'医疗园艺'],[45,'法律']
+    ],
+
+    getCatName(cat) {
+      var o = this.categoryOptions.find(function(x){return x[0]==cat;});
+      return o ? o[1] : '';
     },
-    clearAll() { this.selected={}; },
+
+    get filtered() {
+      var g = this.goods;
+      var s = this.search.toLowerCase();
+      if (s) g = g.filter(function(x){
+        return x.name.toLowerCase().includes(s) || x.code.includes(s) || String(x.category).includes(s) || x.similar_group.includes(s);
+      });
+      if (this.activeCategory) g = g.filter(function(x){return String(x.category) === this.activeCategory;}.bind(this));
+      return g;
+    },
+    get totalPages() { return Math.max(1, Math.ceil(this.filtered.length / this.pageSize)); },
+    get paged() { return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize); },
+    get selectedList() {
+      var self = this;
+      var list = Object.entries(this.selected).filter(function(e){return e[1];}).map(function(e){return self.goods.find(function(g){return g.code===e[0];});}).filter(Boolean);
+      if (this.activeCategory) list = list.filter(function(g){return String(g.category) === self.activeCategory;});
+      return list;
+    },
+    get selectedCount() { return this.selectedList.length; },
+    get selectedTotalCount() { return Object.keys(this.selected).length; },
+
+    init(caseId, selectedCodes, caseCats) {
+      this.caseId = caseId;
+      this.caseCategories = caseCats;
+      var self = this;
+      this._loadedCats = {};
+      selectedCodes.forEach(function(c){self.selected[c]=true;});
+      fetch('/trademark/api/group-names').then(function(r){return r.json();}).then(function(d){
+        self.groupNames = d;
+      });
+      // 按类别懒加载
+      if (caseCats.length > 0) {
+        caseCats.forEach(function(cat) { self._ensureCat(cat); });
+      }
+    },
+    _ensureCat(cat) {
+      if (this._loadedCats[cat]) return;
+      this._loadedCats[cat] = true;
+      var self = this;
+      fetch('/trademark/api/goods?category=' + cat).then(function(r){return r.json();}).then(function(d){
+        self.goods = self.goods.concat(d);
+      });
+    },
+
+    toggle(g) {
+      if (this.selected[g.code]) delete this.selected[g.code];
+      else this.selected[g.code] = true;
+      this.selected = {...this.selected};
+    },
+
+    clearActive() {
+      var self = this;
+      if (this.activeCategory) {
+        this.selectedList.forEach(function(g){delete self.selected[g.code];});
+      } else {
+        if (confirm('确定清空全部类别已选的所有商品吗？')) this.selected = {};
+        else return;
+      }
+      this.selected = {...this.selected};
+    },
+
+    openAddCategory() {
+      this.modalCategories = this.caseCategories.slice();
+      this.showCategoryModal = true;
+    },
+
+    async saveCategories() {
+      var self = this;
+      var r = await fetch('/trademark/api/case/' + this.caseId + '/categories', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({categories: this.modalCategories})
+      });
+      var d = await r.json();
+      if (d.ok) {
+        this.caseCategories = d.categories;
+        // 为新添加的类别懒加载商品
+        var self = this;
+        d.categories.forEach(function(cat) { self._ensureCat(cat); });
+        // 如果当前激活的类别不在新列表中，切回全部
+        if (this.activeCategory && !this.caseCategories.includes(parseInt(this.activeCategory))) {
+          this.activeCategory = '';
+        }
+        this.showCategoryModal = false;
+      } else {
+        alert('保存失败：' + (d.error || '未知错误'));
+      }
+    },
+
+    async removeCategory(cat) {
+      var removedItems = this.goods.filter(function(g){
+        return String(g.category) === String(cat) && this.selected[g.code];
+      }.bind(this));
+      var msg = '确定删除第' + cat + '类 ' + this.getCatName(cat) + ' 吗？';
+      if (removedItems.length > 0) msg += '\n\n该类别下有 ' + removedItems.length + ' 项已选商品将被清空。';
+      if (!confirm(msg)) return;
+
+      // 清理该类别已选商品
+      var self = this;
+      removedItems.forEach(function(g){delete self.selected[g.code];});
+      this.selected = {...this.selected};
+
+      // 更新类别
+      var newCats = this.caseCategories.filter(function(c){return c !== cat;});
+      var r = await fetch('/trademark/api/case/' + this.caseId + '/categories', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({categories: newCats})
+      });
+      var d = await r.json();
+      if (d.ok) {
+        this.caseCategories = d.categories;
+        if (this.activeCategory === String(cat)) this.activeCategory = '';
+      }
+    },
+
     async smartRecommend() {
-      var cat = this.filterCategory || prompt('请输入需要推荐的类别（1-45）：');
-      if (!cat) return;
+      if (!this.activeCategory) return;
       this.smartLoading = true;
       try {
-        var r = await fetch('/trademark/api/goods/smart-recommend', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:parseInt(cat)})});
+        var r = await fetch('/trademark/api/goods/smart-recommend', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({category: parseInt(this.activeCategory)})
+        });
         var d = await r.json();
         if (d.ok && d.items) {
-          var confirmed = confirm('系统推荐了 '+d.items.length+' 项商品（类别'+cat+'），是否勾选？\n\n'+d.items.map(function(x){return x.similar_group+' '+x.name;}).join('\n'));
+          var confirmed = confirm('系统推荐了 ' + d.items.length + ' 项商品（第' + this.activeCategory + '类），是否勾选？\n\n' + d.items.map(function(x){return x.similar_group + ' ' + x.name;}).join('\n'));
           if (confirmed) {
             var self = this;
-            d.items.forEach(function(x){ self.selected[x.code] = true; });
+            d.items.forEach(function(x){self.selected[x.code] = true;});
             this.selected = {...this.selected};
-            this.filterCategory = String(cat);
             this.search = '';
           }
         }
-      } catch(e) { alert('推荐失败：'+e.message); }
+      } catch(e) {}
       this.smartLoading = false;
     },
-    async saveItems() { this.saving=true; await fetch('/trademark/api/case/'+this.caseId+'/items',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:this.selectedList})}); this.saving=false; alert('已保存 '+this.selectedList.length+' 项商品'); }
+
+    async saveItems() {
+      this.saving = true;
+      var self = this;
+      var allSelected = Object.entries(this.selected).filter(function(e){return e[1];}).map(function(e){
+        return self.goods.find(function(g){return g.code===e[0];});
+      }).filter(Boolean);
+      await fetch('/trademark/api/case/' + this.caseId + '/items', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({items: allSelected})
+      });
+      this.saving = false;
+      alert('已保存 ' + allSelected.length + ' 项商品');
+    }
   };
 }
 </script>

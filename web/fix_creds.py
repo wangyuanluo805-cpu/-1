@@ -1,7 +1,0 @@
-content = open('/opt/trademark-web/app.py').read()
-content = content.replace("ADMIN_USER = 'yuan'", "ADMIN_USER = 'beyondream'")
-content = content.replace("ADMIN_USER = 'beyongdream'", "ADMIN_USER = 'beyondream'")
-content = content.replace("ADMIN_PASS = hash_password('tiansheng2026')", "ADMIN_PASS = hash_password('beyondream')")
-content = content.replace("ADMIN_PASS = hash_password('beyongdream')", "ADMIN_PASS = hash_password('beyondream')")
-open('/opt/trademark-web/app.py', 'w').write(content)
-print('Password updated to beyondream')

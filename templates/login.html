@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>登录 — 商标上报工具</title>
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
 <link rel="stylesheet" href="/trademark/static/css/style.css">
 <style>
 .login-bg { background: linear-gradient(135deg, #f0f2f5 0%, #e8ecf1 50%, #dce3ea 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; }
@@ -66,6 +66,7 @@ function loginForm() {
     async loginPassword() {
       this.loading=true; this.error='';
       var r=await fetch('/trademark/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:this.username,password:this.password})});
+      if (!r.ok) { this.error = '服务器错误('+r.status+')，请稍后重试'; this.loading=false; return; }
       var d=await r.json();
       if(d.ok) location.href='/trademark/';
       else { this.error=d.error||'登录失败'; this.loading=false; }

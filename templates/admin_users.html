@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>用户管理 — 商标上报</title>
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css">
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=3">
 </head>
-<body class="bg-page min-h-screen" x-data="userAdmin()" x-init="loadUsers()">
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="userAdmin()" x-init="loadUsers()">
+{% if not embed %}
 <nav class="navbar">
   <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
   <div class="navbar-links">
@@ -16,9 +17,10 @@
     <a href="/trademark/logout">退出</a>
   </div>
 </nav>
+{% endif %}
 
-<div class="page-center">
-<div class="w-full max-w-3xl">
+<div class="{% if not embed %}page-center{% endif %}">
+<div class="w-full{% if not embed %} max-w-3xl{% endif %}">
 
   <!-- 新建客户 -->
   <div class="card mb-4">

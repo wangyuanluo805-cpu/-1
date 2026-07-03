@@ -61,6 +61,13 @@ def init_db():
             FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE
         );
 
+        CREATE TABLE IF NOT EXISTS case_categories (
+            case_id INTEGER NOT NULL,
+            category INTEGER NOT NULL,
+            PRIMARY KEY (case_id, category),
+            FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE
+        );
+
         CREATE TABLE IF NOT EXISTS goods (
             category INTEGER,
             similar_group TEXT,
@@ -87,22 +94,58 @@ def init_db():
             relationship TEXT DEFAULT 'cross-search'
         );
         CREATE INDEX IF NOT EXISTS idx_similar_groups_cat ON similar_groups(category);
+
+        CREATE TABLE IF NOT EXISTS renewal_monitor (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            registration_no TEXT NOT NULL,
+            trademark_name TEXT DEFAULT '',
+            category TEXT DEFAULT '',
+            applicant_name TEXT DEFAULT '',
+            registration_date TEXT DEFAULT '',
+            expiry_date TEXT DEFAULT '',
+            agent_org TEXT DEFAULT '',
+            notes TEXT DEFAULT '',
+            status TEXT DEFAULT 'active',
+            source TEXT DEFAULT 'import',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
     ''')
 
     # 迁移：已有数据库新增列
     migrations = [
         "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'client'",
-        "ALTER TABLE users ADD COLUMN phone TEXT UNIQUE",
+        "ALTER TABLE users ADD COLUMN phone TEXT",
         "ALTER TABLE users ADD COLUMN disabled INTEGER DEFAULT 0",
         "ALTER TABLE cases ADD COLUMN user_id INTEGER",
         "ALTER TABLE cases ADD COLUMN trademark_image TEXT",
         "ALTER TABLE cases ADD COLUMN status TEXT DEFAULT 'draft'",
+        "ALTER TABLE cases ADD COLUMN agent_org TEXT DEFAULT ''",
+        "ALTER TABLE cases ADD COLUMN agent_contact TEXT DEFAULT ''",
+        "ALTER TABLE cases ADD COLUMN agent_phone TEXT DEFAULT ''",
+        "ALTER TABLE cases ADD COLUMN zip_code TEXT DEFAULT '130000'",
+        "ALTER TABLE cases ADD COLUMN case_type TEXT DEFAULT 'new'",
+        "ALTER TABLE cases ADD COLUMN registration_no TEXT DEFAULT ''",
+        "ALTER TABLE cases ADD COLUMN registration_date TEXT DEFAULT ''",
+        "ALTER TABLE cases ADD COLUMN is_shared INTEGER DEFAULT 0",
+        "ALTER TABLE cases ADD COLUMN contact_address TEXT DEFAULT ''",
+        "ALTER TABLE cases ADD COLUMN contact_zip TEXT DEFAULT ''",
+        "ALTER TABLE cases ADD COLUMN email TEXT DEFAULT ''",
     ]
     for m in migrations:
         try:
             conn.execute(m)
         except sqlite3.OperationalError:
             pass
+
+    # 迁移：把旧案件的单类别搬进 case_categories
+    try:
+        conn.execute('''
+            INSERT OR IGNORE INTO case_categories (case_id, category)
+            SELECT id, category FROM cases WHERE category IS NOT NULL AND category != ''
+        ''')
+    except sqlite3.OperationalError:
+        pass
 
     # 迁移后创建索引
     try:
@@ -111,13 +154,12 @@ def init_db():
         pass
 
     # 确保管理员账号存在
-    import hashlib
-    admin_hash = hashlib.sha256('beyondream'.encode()).hexdigest()
+    from auth import hash_password
     existing = conn.execute("SELECT id FROM users WHERE username='beyondream'").fetchone()
     if not existing:
         conn.execute(
             "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')",
-            ('beyondream', admin_hash)
+            ('beyondream', hash_password('beyondream'))
         )
     else:
         conn.execute(
