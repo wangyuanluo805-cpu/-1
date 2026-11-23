@@ -19,6 +19,57 @@ import uuid
 import secrets
 import datetime
 
+
+# ─── 57X 登录失败限流（内存滑动窗口 + 失败审计，按 ip+username 组合）───
+_LOGIN_FAILS = {}          # key = "ip|username" -> [窗口内失败时间戳, ...]
+_LOGIN_LOCKED = {}         # key = "ip|username" -> 解锁时间戳
+LOGIN_MAX_FAILS = 5
+LOGIN_WINDOW_SEC = 600
+LOGIN_LOCK_SEC = 900
+
+
+def _client_ip():
+    # caddy 默认追加 X-Forwarded-For，第一段可被客户端伪造，故取末段（caddy 追加段才可信）；
+    # 直连（无上游追加）时末段即客户端自报值，属已知局限——生产流量一律经 caddy，实际风险已消除。
+    xff = request.headers.get('X-Forwarded-For', '')
+    if xff:
+        return xff.split(',')[-1].strip()
+    return request.remote_addr or ''
+
+
+def _login_key(username):
+    return "%s|%s" % (_client_ip(), username)
+
+
+def _login_fails_pruned(key):
+    """返回窗口内失败时间戳，并剔除超过 LOGIN_WINDOW_SEC 的旧记录"""
+    now = time.time()
+    lst = _LOGIN_FAILS.get(key)
+    if not lst:
+        return []
+    lst = [t for t in lst if now - t < LOGIN_WINDOW_SEC]
+    if lst:
+        _LOGIN_FAILS[key] = lst
+    else:
+        _LOGIN_FAILS.pop(key, None)
+    return lst
+
+
+def _audit_login_fail(ip, username):
+    """写一条登录失败审计（user_id=0，FK 未启用可写 0）"""
+    try:
+        db = get_db()
+        db.execute(
+            "INSERT INTO audit_log (user_id, username, action, target_type, target_id, details) "
+            "VALUES (?,?,?,?,?,?)",
+            (0, username or '', '登录失败', 'user', 0,
+             json.dumps({'ip': ip, 'username': username}, ensure_ascii=False))
+        )
+        db.commit()
+        db.close()
+    except Exception:
+        pass
+
 app = Flask(__name__, static_url_path='/trademark/static')
 _secret = os.environ.get('TRADEMARK_SECRET', '')
 _is_production = os.environ.get('PRODUCTION', '0') == '1'
@@ -362,7 +413,7 @@ def _audit(user, action, target_type, target_id=None, details=''):
 
 def _auto_case_fee(db, case_id, fee_total, package='', mark_type='',
                    cat_count=None, item_count=None):
-    """建单时按前端提交的应付总额写一条应收；已有记录则跳过。不在此重算价格。"""
+    """建单时按前端提交的应付总额写一条应收；已有记录则跳过。57X 观察模式：复算仅审计不改金额。"""
     try:
         amount = float(fee_total)
     except (TypeError, ValueError):
@@ -377,8 +428,42 @@ def _auto_case_fee(db, case_id, fee_total, package='', mark_type='',
     if item_count is None:
         item_count = db.execute(
             "SELECT COUNT(*) FROM case_items WHERE case_id=?", (case_id,)).fetchone()[0]
-    desc = "{}套餐·商标注册代理费（{}类{}项，{}）".format(
-        package or '标准', cat_count, item_count, mark_type or '文字')
+    # 57X 服务端金额复算（观察模式，仅审计不改金额）
+    # 口径来源 templates/classify.html get fee()：base=无忧?1300:800，每类含10项(included)，
+    # 超项 extra=无忧?130:80，total=Σ(类数*base)+Σ(max(0,每类项数-10)*extra)
+    _pkg = package or '标准'
+    _base = 1300 if _pkg == '无忧' else 800
+    _extra = 130 if _pkg == '无忧' else 80
+    _included = 10
+    _rows = db.execute(
+        "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? GROUP BY category",
+        (case_id,)).fetchall()
+    _cat_count = len(_rows)
+    _item_count = sum(r['c'] for r in _rows)
+    _extra_count = sum(max(0, r['c'] - _included) for r in _rows)
+    _expected = round(_cat_count * _base + _extra_count * _extra, 2)
+    # 57X-R3 守卫：无商品明细则无法复算（api_case_save 路径不写 case_items/case_categories），
+    # 此时任何复算都是伪值，一律跳过审计，避免假差异污染 audit_log。
+    _can_recalc = (_cat_count > 0 and _item_count > 0)
+    if _can_recalc and abs(_expected - round(amount, 2)) > 0.01:
+        try:
+            _urow = db.execute("SELECT user_id FROM cases WHERE id=?", (case_id,)).fetchone()
+            _uid = (_urow['user_id'] if _urow else 0) or 0
+        except Exception:
+            _uid = 0
+        db.execute(
+            "INSERT INTO audit_log (user_id, username, action, target_type, target_id, details) "
+            "VALUES (?,?,?,?,?,?)",
+            (_uid, '', '金额不一致', 'case', case_id,
+             json.dumps({'传入值': round(amount, 2), '复算值': _expected, 'package': _pkg,
+                         'cat_count': _cat_count, 'item_count': _item_count}, ensure_ascii=False))
+        )
+    if cat_count and item_count:
+        desc = "{}套餐·商标注册代理费（{}类{}项，{}）".format(
+            package or '标准', cat_count, item_count, mark_type or '文字')
+    else:
+        desc = "{}套餐·商标注册代理费（类别项数待补录，{}）".format(
+            package or '标准', mark_type or '文字')
     db.execute(
         "INSERT INTO fees (case_id, description, fee_type, amount, paid, notes, fee_date) "
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -610,6 +695,24 @@ def login_action():
     data = request.get_json()
     username = data.get('username', '')
     password = data.get('password', '')
+    # 57X 登录失败限流（按 ip+username 组合，内存滑动窗口）
+    _key = _login_key(username)
+    _ip = _client_ip()
+    _locked_until = _LOGIN_LOCKED.get(_key, 0)
+    if _locked_until > time.time():
+        _wait = max(1, int(_locked_until - time.time()))
+        _resp = jsonify({'ok': False, 'error': '尝试过于频繁，请 %d 分钟后再试' % ((_wait + 59) // 60),
+                         'retry_after': _wait})
+        _resp.status_code = 429
+        return _resp
+    _fails = _login_fails_pruned(_key)
+    if len(_fails) >= LOGIN_MAX_FAILS:
+        _LOGIN_LOCKED[_key] = time.time() + LOGIN_LOCK_SEC
+        _wait = LOGIN_LOCK_SEC
+        _resp = jsonify({'ok': False, 'error': '尝试过于频繁，请 %d 分钟后再试' % ((_wait + 59) // 60),
+                         'retry_after': _wait})
+        _resp.status_code = 429
+        return _resp
     db = get_db()
     user = db.execute(
         "SELECT id, username, password_hash, role, disabled FROM users WHERE username=?",
@@ -618,9 +721,14 @@ def login_action():
     db.close()
 
     if not user or not verify_password(password, user['password_hash']):
+        _LOGIN_FAILS.setdefault(_key, []).append(time.time())
+        _audit_login_fail(_ip, username)
         return jsonify({'ok': False, 'error': '用户名或密码错误'}), 401
     if user['disabled']:
         return jsonify({'ok': False, 'error': '账号已被禁用，请联系管理员'}), 403
+
+    _LOGIN_FAILS.pop(_key, None)
+    _LOGIN_LOCKED.pop(_key, None)
 
     # 旧格式自动升级
     if is_legacy_hash(user['password_hash']):
@@ -1399,6 +1507,8 @@ def api_case_save():
             except Exception:
                 fee_total = None
         if fee_total is not None:
+            # 57X-R2 已知局限：本入口 payload 不含商品明细（无 categories/items 数组），
+            # 无法取得提交时刻计数，仍走 _auto_case_fee 内部库查询；仅在提交时点生效，不回溯历史。
             _auto_case_fee(db, new_id, fee_total, package, values.get('trademark_type') or '')
 
         db.commit()
@@ -2235,7 +2345,10 @@ def api_portal_demand():
                 item_order += 1
 
     # 客户下单：按前端提交的应付总额写一条应收（与建单同一事务）
-    _auto_case_fee(db, case_id, fee_total, package, mark_type)
+    # 57X-R2 补传提交时刻计数（取自本报文 categories / 已插入项数 item_order）
+    _payload_cat_count = len([c for c in categories if isinstance(c, dict) and c.get('category') is not None])
+    _auto_case_fee(db, case_id, fee_total, package, mark_type,
+                   cat_count=_payload_cat_count, item_count=item_order)
 
     # 56C1 双写：案件照旧生成，额外留一条待接单订单（同一事务，不改动上面任何建单逻辑）
     cat_list = ','.join(str(c.get('category')) for c in categories

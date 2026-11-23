@@ -4,6 +4,9 @@
 部署后冒烟验收脚本（纯标准库：urllib / sqlite3 / subprocess / glob / json）。
 不依赖 requests、Playwright 或任何第三方包。
 
+【指纹口径】EXPECTED_FP 只含 cases|customers|fees|fees合计 四段。audit_log 为只增计数器，
+单独以 INFO 打印，禁止纳入指纹断言（否则每次登录失败都会误报漂移）。
+
 【凭据说明】本文件内置的默认账号密码为【既有已知公开测试凭据】：
   admin=beyondream / beyondream
   client=13147656417 / Luo@1987716
@@ -18,7 +21,7 @@ import http.cookiejar
 BASE = "http://127.0.0.1:5055/trademark"
 DB = "/opt/trademark-web/trademark.db"
 BACKUP_GLOB = "/var/backups/databases/5055-trademark_*.db.enc"
-EXPECTED_FP = "23|14|24|34400.0|146"
+EXPECTED_FP = "23|14|24|34400.0"
 
 RESULTS = []
 
@@ -68,9 +71,17 @@ def login(opener, user, pwd):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--admin-pass", default=os.environ.get("TM_ADMIN_PASS", "beyondream"))
+    ap.add_argument("--admin-pass", default=os.environ.get("TM_ADMIN_PASS"))
     ap.add_argument("--client-pass", default=os.environ.get("TM_CLIENT_PASS", "Luo@1987716"))
     args = ap.parse_args()
+
+    # 57X 改密后：TM_ADMIN_PASS → /root/.trademark_admin_57x → 报错退出
+    if not args.admin_pass:
+        try:
+            args.admin_pass = open("/root/.trademark_admin_57x").read().strip()
+        except FileNotFoundError:
+            print("ERROR: 未提供 admin 口令（TM_ADMIN_PASS / --admin-pass / /root/.trademark_admin_57x 均不可用）")
+            sys.exit(2)
 
     # 1) 服务状态
     try:
@@ -94,16 +105,17 @@ def main():
     c, _ = req(op2, "GET", BASE + "/case/87/edit")
     add("customer_case87_edit_302", c == 302, c)
 
-    # 4) 数据指纹
+    # 4) 数据指纹（audit_log 为只增计数器，单独 INFO 展示，不参与指纹断言）
+    audit_count = None
     try:
         conn = sqlite3.connect(DB)
         row = conn.execute(
             "SELECT (SELECT COUNT(*) FROM cases),"
             "(SELECT COUNT(*) FROM customers),"
             "(SELECT COUNT(*) FROM fees),"
-            "(SELECT SUM(amount) FROM fees),"
-            "(SELECT COUNT(*) FROM audit_log)").fetchone()
-        fp = "%s|%s|%s|%s|%s" % row
+            "(SELECT SUM(amount) FROM fees)").fetchone()
+        fp = "%s|%s|%s|%s" % row
+        audit_count = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
         add("fingerprint", fp == EXPECTED_FP, fp)
         # 5) 完整性
         ic = conn.execute("PRAGMA integrity_check").fetchone()[0]
@@ -136,6 +148,7 @@ def main():
             failed += 1
         print("%-6s %-28s %s" % (tag, name, detail))
     print("-" * 64)
+    print("%-6s %-28s %s" % ("INFO", "audit_log_count", audit_count))
     print("TOTAL=%d  PASS=%d  FAIL=%d" %
           (len(RESULTS), len(RESULTS) - failed, failed))
     print("OVERALL=" + ("PASS" if failed == 0 else "FAIL"))
