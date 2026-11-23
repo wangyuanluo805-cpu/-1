@@ -1507,9 +1507,24 @@ def api_case_save():
             except Exception:
                 fee_total = None
         if fee_total is not None:
-            # 57X-R2 已知局限：本入口 payload 不含商品明细（无 categories/items 数组），
-            # 无法取得提交时刻计数，仍走 _auto_case_fee 内部库查询；仅在提交时点生效，不回溯历史。
+            # 本入口 payload 含 categories（{...form} 展开），但**不含商品明细 items**；
+            # 项数无法在提交时刻取得，仍走 _auto_case_fee 内部库查询（若库中无明细则被 _can_recalc 守卫跳过）；
+            # 仅在提交时点生效，不回溯历史。
             _auto_case_fee(db, new_id, fee_total, package, values.get('trademark_type') or '')
+
+        # 57Y：注册类案件（case_type 为空或 new）按前端提交的类别重建；续展/转让类别来自注册号，严禁覆盖
+        # 仅新建（case_id 为空）才写；编辑既有案件不覆盖其已落库的类别，避免误改正式数据。
+        _cid = case_id or new_id
+        _ct = (values.get('case_type') or '').strip()
+        _cats = data.get('categories') or []
+        if not case_id and _ct in ('', 'new') and isinstance(_cats, list) and _cats:
+            db.execute("DELETE FROM case_categories WHERE case_id=?", (_cid,))
+            for _c in _cats:
+                try:
+                    db.execute("INSERT OR IGNORE INTO case_categories (case_id, category) VALUES (?,?)",
+                               (_cid, int(_c)))
+                except (TypeError, ValueError):
+                    continue
 
         db.commit()
 
