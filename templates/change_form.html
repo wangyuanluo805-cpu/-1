@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商标变更 · 天盛知合</title>
+<script src="/trademark/static/js/categories.js"></script>
+<script src="/trademark/static/js/region_mixin.js"></script>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
+<style>
+body { color: #1F2937; }
+.form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.form-hint { font-size: 0.7rem; color: #9ca3af; margin-top: 2px; }
+.required-star { color: #ef4444; }
+.form-section-title { font-size: 0.9rem; font-weight: 600; color: #1e40af; border-bottom: 2px solid #e5e7eb; padding-bottom: 6px; margin-bottom: 12px; }
+@media (max-width: 768px) {
+  .cat-cols { flex-wrap: wrap; }
+  .cat-cols > div { flex: 1 1 100%; min-width: 100%; flex-shrink: 0; }
+}
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="changeForm()" x-init="init(window.__caseData)">
+<script>window.__caseData = {{ case|tojson }};</script>
+{% if not embed %}
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标变更</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">案件列表</a>
+    <a href="/trademark/classify">商品分类表</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+{% endif %}
+
+<div class="{% if not embed %}page-center{% endif %}">
+<div class="w-full" style="max-width:900px">
+  <div x-show="saved" class="mb-4 px-4 py-2 rounded text-sm font-medium" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" x-text="saved"></div>
+  <div x-show="warning" class="mb-4 px-4 py-2 rounded text-sm font-medium" style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe" x-text="warning"></div>
+
+  <div class="mobile-form-tip">该表单字段较多，建议在电脑上填写；手机上可查看与保存草稿</div>
+
+  <form @submit.prevent="save()">
+    <div class="card mb-4">
+      <div class="card-header flex justify-between items-center">
+        <span>{% if case %}编辑{% else %}新建{% endif %}商标变更 · 案件信息</span>
+        <span x-show="caseId" x-text="form.status==='confirmed'?'已确认':'草稿'"
+          :class="form.status==='confirmed'?'status-confirmed':'status-draft'"></span>
+      </div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div class="col-span-2">
+          <label class="form-label">案件编号 <span class="required-star">*</span></label>
+          <input type="text" x-model="form.case_no" class="form-input" required>
+          <p class="form-hint">格式：BY-BG0001，系统自动生成可修改</p>
+        </div>
+        <div>
+          <label class="form-label">商标注册号 <span class="required-star">*</span></label>
+          <input type="text" x-model="form.registration_no" class="form-input" required placeholder="按注册证填写">
+        </div>
+        <div>
+          <label class="form-label">商标名称</label>
+          <input type="text" x-model="form.trademark_name" class="form-input" placeholder="注册商标名称">
+        </div>
+        <div class="col-span-2">
+          <label class="form-label">变更类别 <span class="required-star">*</span></label>
+          <div class="cat-cols" style="display:flex;gap:12px;margin-top:4px;">
+            <div style="flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:6px;">
+              <div style="font-weight:600;font-size:0.75rem;color:#1e40af;margin-bottom:4px;padding:0 4px;">1-18 类</div>
+              <div class="grid grid-cols-1 gap-0.5">
+                <template x-for="cat in categoryOptions.filter(function(c){return c[0]<=18})" :key="cat[0]">
+                  <label class="flex items-center gap-1 text-xs cursor-pointer" style="padding:3px 6px;border-radius:3px" :style="form.categories.includes(cat[0])?'background:#eff6ff':''">
+                    <input type="checkbox" :value="cat[0]" x-model="form.categories" style="accent-color:var(--blue)">
+                    <span x-text="'第'+cat[0]+'类 '+cat[1]" style="white-space:nowrap"></span>
+                  </label>
+                </template>
+              </div>
+            </div>
+            <div style="flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:6px;">
+              <div style="font-weight:600;font-size:0.75rem;color:#1e40af;margin-bottom:4px;padding:0 4px;">19-35 类</div>
+              <div class="grid grid-cols-1 gap-0.5">
+                <template x-for="cat in categoryOptions.filter(function(c){return c[0]>=19 && c[0]<=35})" :key="cat[0]">
+                  <label class="flex items-center gap-1 text-xs cursor-pointer" style="padding:3px 6px;border-radius:3px" :style="form.categories.includes(cat[0])?'background:#eff6ff':''">
+                    <input type="checkbox" :value="cat[0]" x-model="form.categories" style="accent-color:var(--blue)">
+                    <span x-text="'第'+cat[0]+'类 '+cat[1]" style="white-space:nowrap"></span>
+                  </label>
+                </template>
+              </div>
+            </div>
+            <div style="flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:6px;">
+              <div style="font-weight:600;font-size:0.75rem;color:#1e40af;margin-bottom:4px;padding:0 4px;">36-45 类</div>
+              <div class="grid grid-cols-1 gap-0.5">
+                <template x-for="cat in categoryOptions.filter(function(c){return c[0]>=36})" :key="cat[0]">
+                  <label class="flex items-center gap-1 text-xs cursor-pointer" style="padding:3px 6px;border-radius:3px" :style="form.categories.includes(cat[0])?'background:#eff6ff':''">
+                    <input type="checkbox" :value="cat[0]" x-model="form.categories" style="accent-color:var(--blue)">
+                    <span x-text="'第'+cat[0]+'类 '+cat[1]" style="white-space:nowrap"></span>
+                  </label>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">日期 <span class="required-star">*</span></label>
+          <input type="date" x-model="form.fill_date" class="form-input" required>
+        </div>
+      </div>
+    </div>
+
+    <!-- 变更前信息 -->
+    <div class="card mb-4">
+      <div class="card-header">变更前信息</div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">变更前名称(中文)</label>
+          <input type="text" x-model="formExtra.original_name" class="form-input" placeholder="原申请人名称">
+        </div>
+        <div>
+          <label class="form-label">变更前地址(中文)</label>
+          <input type="text" x-model="formExtra.original_address" class="form-input" placeholder="原申请人地址">
+          <p class="form-hint">仅申请变更地址时务必填写，留空视为不申请变更地址；仅变更名义可不填</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 变更后信息（新申请人） -->
+    <div class="card mb-4">
+      <div class="card-header">变更后信息（新申请人）</div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">申请人名称(中文) <span class="required-star">*</span></label>
+          <input type="text" x-model="form.applicant_name" class="form-input" required placeholder="变更后的营业执照全称或自然人姓名">
+        </div>
+        <div x-show="form.applicant_type === '法人组织'">
+          <label class="form-label">统一社会信用代码</label>
+          <input type="text" x-model="form.credit_code" class="form-input" maxlength="18" placeholder="18位社会信用代码">
+        </div>
+        <div x-show="form.applicant_type === '自然人'">
+          <label class="form-label">身份证号 <span class="required-star">*</span></label>
+          <input type="text" x-model="form.id_number" class="form-input" maxlength="18" placeholder="18位身份证号码">
+        </div>
+        <div>
+          <label class="form-label">申请人类型</label>
+          <select x-model="form.applicant_type" class="form-input" @change="onApplicantTypeChange()">
+            <option value="法人组织">法人组织</option>
+            <option value="自然人">自然人</option>
+          </select>
+        </div>
+        <div class="col-span-2">
+          <label class="form-label">申请人地址(中文) <span class="required-star">*</span></label>
+          <div x-show="form.applicant_type === '法人组织'">
+            <div class="grid grid-cols-3 gap-2 mb-2">
+              <select x-model="addrProvince" @change="onProvinceChange()" class="form-input">
+                <option value="">请选择省份</option>
+                <template x-for="p in getProvinces()" :key="p">
+                  <option :value="p" x-text="p"></option>
+                </template>
+              </select>
+              <select x-model="addrCity" @change="onCityChange()" class="form-input" :disabled="!addrProvince">
+                <option value="">请选择城市</option>
+                <template x-for="c in getCities()" :key="c">
+                  <option :value="c" x-text="c"></option>
+                </template>
+              </select>
+              <select x-model="addrDistrict" @change="syncAddress()" class="form-input" :disabled="!addrCity">
+                <option value="">请选择区/县</option>
+                <template x-for="d in getDistricts()" :key="d">
+                  <option :value="d" x-text="d"></option>
+                </template>
+              </select>
+            </div>
+            <input type="text" x-model="addrDetail" @input="syncAddress()" class="form-input" placeholder="街道/路 + 门牌号，如：XX路XX号XX大厦XX室">
+            <p class="form-hint">填写变更后的地址，须与变更后的营业执照「住所」完全一致（含省/市/区/街道/门牌号）</p>
+          </div>
+          <div x-show="form.applicant_type === '自然人'">
+            <input type="text" x-model="form.applicant_address" class="form-input" placeholder="身份证住址或通讯地址">
+            <p class="form-hint">自然人可填身份证住址或通讯地址，须冠省/市/区</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 联系信息 -->
+    <div class="card mb-4">
+      <div class="card-header">联系信息</div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">联系人</label>
+          <input type="text" x-model="form.contact_person" class="form-input">
+        </div>
+        <div>
+          <label class="form-label">联系电话</label>
+          <input type="text" x-model="form.contact_phone" class="form-input">
+        </div>
+        <div class="col-span-2">
+          <label class="form-label">联系地址</label>
+          <input type="text" x-model="form.contact_address" class="form-input" placeholder="国内联系地址">
+        </div>
+        <div>
+          <label class="form-label">邮政编码</label>
+          <input type="text" x-model="form.zip_code" class="form-input" maxlength="6" inputmode="numeric" placeholder="6位数字，如130000">
+          <p class="form-hint">填写申请人地址对应的6位邮编</p>
+        </div>
+        <div>
+          <label class="form-label">电子邮箱</label>
+          <input type="email" x-model="form.email" class="form-input">
+        </div>
+      </div>
+    </div>
+
+    <!-- 代理机构 -->
+    <div class="card mb-4">
+      <div class="card-header">代理机构信息</div>
+      <div class="p-6 grid grid-cols-3 gap-4">
+        <div>
+          <label class="form-label">代理机构</label>
+          <select x-model="form.agent_org" class="form-input">
+            <option value="">请选择</option>
+            <option value="吉林省博元天盛知识产权服务有限公司">吉林省博元天盛知识产权服务有限公司</option>
+            <option value="长春市易网启航电子商务有限公司">长春市易网启航电子商务有限公司</option>
+            <option value="自行办理">自行办理</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">代理联系人</label>
+          <select x-model="form.agent_contact" @change="onAgentContactChange()" class="form-input">
+            <option value="">请选择</option>
+            <option value="罗望元">罗望元</option>
+            <option value="秦博">秦博</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">代理电话</label>
+          <input type="text" x-model="form.agent_phone" class="form-input" readonly>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-between">
+      <div class="flex gap-3 form-submit-bar">
+        <button type="submit" class="btn btn-primary" :disabled="saving">
+          <span x-show="!saving">保存</span><span x-show="saving">保存中...</span>
+        </button>
+        <button type="button" x-show="caseId" @click="generate()" :disabled="generating" class="btn btn-orange">
+          <span x-show="!generating">生成文件(.zip)</span><span x-show="generating">生成中...</span>
+        </button>
+      </div>
+      <a href="{{ back_url or '/trademark/' }}" class="btn btn-outline btn-sm self-center">{{ back_label or '返回列表' }}</a>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function changeForm() {
+  return {
+    ...regionMixin(),
+    caseId: null, saving: false, saved: '', warning: '', generating: false,
+    form: {case_no:'',applicant_name:'',applicant_address:'',trademark_name:'',categories:[],credit_code:'',id_number:'',applicant_type:'法人组织',contact_person:'',contact_phone:'',fill_date:'',status:'draft',agent_org:'',agent_contact:'',agent_phone:'',zip_code:'130000',case_type:'change',registration_no:'',contact_address:'',contact_zip:'',email:'',form_extra:'{}'},
+    formExtra: {original_name:'',original_address:''},
+    categoryOptions: window.TRADEMARK_CATEGORIES || [],
+    onAgentContactChange() {
+      var map = {'罗望元':'18543125804','秦博':'15567078082'};
+      this.form.agent_phone = map[this.form.agent_contact] || '';
+    },
+    onApplicantTypeChange() {
+      if (this.form.applicant_type === '自然人') {
+        this.form.credit_code = '';
+      } else {
+        this.form.id_number = '';
+      }
+    },
+    init(data) {
+      var self = this;
+      var addrToParse = data && data.applicant_address ? data.applicant_address : null;
+      this.initRegion(addrToParse);
+      if (data) {
+        this.caseId = data.id;
+        var fields = ['case_no','applicant_name','applicant_address','trademark_name','categories','credit_code','id_number','applicant_type','contact_person','contact_phone','fill_date','agent_org','agent_contact','agent_phone','zip_code','case_type','registration_no','contact_address','contact_zip','email'];
+        fields.forEach(function(f) { if (data[f] !== undefined && data[f] !== null) self.form[f] = data[f]; });
+        if (!Array.isArray(self.form.categories)) self.form.categories = [];
+        if (data.form_extra) {
+          try { self.formExtra = JSON.parse(data.form_extra); } catch(e) { self.formExtra = {original_name:'',original_address:''}; }
+        }
+        if (data.applicant_address) this.initRegion(data.applicant_address);
+        this.form.form_extra = data.form_extra || '{}';
+        this.caseId = data.id;
+      } else {
+        this.form.case_no = '{{ case_no }}';
+        var draft = sessionStorage.getItem('trademark_change_draft');
+        if (draft) { try { var d = JSON.parse(draft); Object.assign(this.form, d.form || {}); if (d.formExtra) this.formExtra = d.formExtra; } catch(e) {} }
+        setInterval(function() {
+          if (!self.caseId) sessionStorage.setItem('trademark_change_draft', JSON.stringify({form: self.form, formExtra: self.formExtra}));
+        }, 5000);
+      }
+    },
+    syncAddress() {
+      var parts = [];
+      if (this.addrProvince) parts.push(this.addrProvince);
+      if (this.addrCity) parts.push(this.addrCity);
+      if (this.addrDistrict) parts.push(this.addrDistrict);
+      if (this.addrDetail) parts.push(this.addrDetail);
+      this.form.applicant_address = parts.join('');
+    },
+    async save() {
+      this.saving = true; this.syncAddress();
+      this.form.form_extra = JSON.stringify(this.formExtra);
+      var payload = {...this.form}; delete payload.status;
+      if (this.caseId) payload.id = this.caseId;
+      var r = await fetch('/trademark/api/case', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      var d = await r.json();
+      if (d.ok) {
+        this.caseId = d.id; this.saved = '保存成功！';
+        this.warning = d.warning || '';
+        sessionStorage.removeItem('trademark_change_draft');
+        setTimeout(function(self) { self.saved = ''; }, 2000, this);
+        if (window.parent !== window) window.parent.postMessage('case-saved', window.location.origin);
+      } else {
+        this.saved = '保存失败: ' + (d.error || '');
+        setTimeout(function(self) { self.saved = ''; }, 3000, this);
+      }
+      this.saving = false;
+    },
+    async generate() {
+      this.generating = true;
+      var a = document.createElement('a');
+      a.href = '/trademark/api/change/' + this.caseId + '/generate';
+      a.download = ''; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      this.generating = false;
+    }
+  }
+}
+</script>
+</body>
+</html>

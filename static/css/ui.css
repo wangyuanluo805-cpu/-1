@@ -1,0 +1,477 @@
+/* UI设计令牌 + 首页看板专用样式 v=1 */
+:root {
+  --ui-bg: #F4F6F9;
+  --ui-card: #FFFFFF;
+  --ui-radius: 8px;
+  --ui-gap: 14px;
+  --ui-blue: #1E6FFF;
+  --ui-teal: #14B8A6;
+  --ui-orange: #B45309;
+  --ui-text: #1A1A1A;
+  --ui-sub: #4B5563;
+  --ui-line: #E2E8F0;
+}
+
+.ui-grid {
+  display: grid;
+  gap: var(--ui-gap);
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 4px 0;
+}
+@media (max-width: 1024px) {
+  .ui-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 768px) {
+  .ui-grid { grid-template-columns: 1fr; }
+}
+
+.ui-card {
+  background: var(--ui-card);
+  border-radius: var(--ui-radius);
+  padding: 16px 18px;
+  border: none;
+  box-shadow: none;
+}
+.ui-card-title {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--ui-text);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.ui-card-title .ui-more {
+  color: var(--ui-sub);
+  font-size: 18px;
+  cursor: default;
+  user-select: none;
+  line-height: 1;
+}
+.ui-card-full { grid-column: 1 / -1; }
+
+/* 指标卡 */
+.ui-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--ui-gap);
+  margin-bottom: var(--ui-gap);
+}
+@media (max-width: 1024px) { .ui-metric-grid { grid-template-columns: repeat(3, 1fr); } }
+/* 1024~1279：六卡改 3 列两行，避免每张仅 131~148px 导致副标题折行 */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .ui-metric-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 768px) { .ui-metric-grid { grid-template-columns: repeat(2, 1fr); } }
+.ui-metric {
+  background: var(--ui-card);
+  border-radius: var(--ui-radius);
+  padding: 16px;
+  position: relative;
+  cursor: pointer;
+  min-height: 104px;
+}
+/* 指标卡副标题：12px 单行（1024~1279 已改 3 列，全宽度可 nowrap） */
+.ui-metric-sub {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ui-sub);
+  margin: 2px -16px 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.ui-metric-label {
+  font-size: 12px;
+  color: var(--ui-sub);
+  margin-bottom: 8px;
+}
+.ui-num {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--ui-text);
+  line-height: 1.2;
+}
+/* 环形图：中心数字覆盖层 */
+.ui-donut-wrap {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+.ui-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.ui-donut-num {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ui-text);
+  line-height: 1.1;
+}
+.ui-donut-unit {
+  font-size: 11px;
+  color: var(--ui-sub);
+  line-height: 1.2;
+}
+
+/* 图表通用 */
+.ui-chart {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+.ui-chart-svg { flex-shrink: 0; }
+.ui-chart-legend {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.ui-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.ui-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.ui-legend-val {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+/* 状态条形图 */
+.ui-bar-row {
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+.ui-bar-label {
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.ui-bar-track {
+  height: 8px;
+  background: var(--ui-bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ui-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+/* 统计条网格布局：桌面 5 列一行，移动端 2 列 */
+.ui-stat-bar {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+@media (max-width: 767px) {
+  .ui-stat-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 筛选条 */
+.ui-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 13px;
+  color: var(--ui-sub);
+  border-bottom: 1px solid var(--ui-line);
+  margin-bottom: 10px;
+}
+.ui-filter-clear {
+  color: #334155;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+/* 待办清单 */
+.ui-todo-item {
+  font-size: 13px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ui-line);
+  display: flex;
+  justify-content: space-between;
+}
+.ui-todo-item:last-child { border-bottom: none; }
+.ui-todo-count {
+  font-weight: 600;
+  color: var(--ui-orange);
+}
+
+/* 日历mini */
+.ui-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.ui-cal-month {
+  text-align: left;
+  font-size: 12px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  background: var(--ui-bg);
+}
+.ui-cal-name { color: var(--ui-sub); margin-bottom: 4px; font-size: 12px; }
+.ui-cal-num { font-weight: 500; color: var(--ui-text); font-size: 14px; line-height: 1.3; }
+.ui-cal-zero { color: var(--ui-sub); font-weight: 400; font-size: 14px; }
+
+/* 最近案件移动端卡片 */
+.ui-recent-cards { display: none; }
+.ui-recent-card {
+  background: var(--ui-bg);
+  border-radius: var(--ui-radius);
+  padding: 12px;
+  margin-bottom: 8px;
+  min-height: 90px;
+  max-height: 110px;
+  cursor: pointer;
+}
+.ui-recent-card:last-child { margin-bottom: 0; }
+.ui-view-all-mobile { display: none; }
+
+@media (max-width: 768px) {
+  .ui-cal-grid { grid-template-columns: repeat(3, 1fr); }
+  .ui-recent-table { display: none !important; }
+  .ui-recent-cards { display: block; }
+  .ui-view-all { font-size: 18px !important; padding: 4px 8px; }
+  .ui-view-all span { display: none; }
+}
+
+/* ═══ 55A 案件列表：固定列宽 + 「编辑 ⋯」下拉 ═══
+   前 7 列宽度与改版前逐位一致（773.8），操作列 296.3 → 200，表宽 973.8。
+   table-layout:fixed 防止自动布局重新分配；宽度小于容器 1040，不横向溢出。 */
+.case-list-table { table-layout: fixed; width: 973.8px; }
+.case-list-table.no-owner { width: 859.2px; }
+.case-list-table th:nth-child(1) { width: 121.7px; }
+.case-list-table th:nth-child(2) { width: 80px; }
+.case-list-table th:nth-child(3) { width: 114.6px; }
+.case-list-table th:nth-child(4) { width: 151.2px; }
+.case-list-table th:nth-child(5) { width: 173.7px; }
+.case-list-table th:nth-child(6) { width: 74px; }
+.case-list-table th:nth-child(7) { width: 58.6px; }
+.case-list-table th:nth-child(8) { width: 200px; }
+.case-list-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.case-more-wrap { display: flex; align-items: center; gap: 8px; }
+.case-edit-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 10px; border-radius: 6px;
+  color: #334155; font-size: 14px;
+}
+.case-edit-btn:hover { background: #F1F5F9; }
+.case-more-btn {
+  width: 44px; height: 44px; display: inline-flex; align-items: center;
+  justify-content: center; padding: 0; font-size: 20px; line-height: 1;
+  color: #374151; background: #f3f4f6; border: 1px solid #e5e7eb;
+  border-radius: 6px; cursor: pointer;
+}
+.case-more-btn:hover { background: #e5e7eb; }
+/* fixed 定位：逃逸 .wb-main 的 overflow 裁切，坐标由 toggleCaseMore 按按钮 rect 计算 */
+.case-more-menu {
+  position: fixed; z-index: 60; width: 168px;
+  display: flex; flex-direction: column; padding: 4px 0;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.case-more-menu a, .case-more-menu button {
+  min-height: 44px; display: flex; align-items: center; padding: 0 14px;
+  font-size: 14px; text-align: left; color: #1f2937;
+  background: none; border: none; cursor: pointer; text-decoration: none;
+}
+.case-more-menu a:hover, .case-more-menu button:hover { background: #f3f4f6; }
+.case-more-menu > * + * { border-top: 1px solid #f3f4f6; }
+.case-more-menu .case-del { color: #B91C1C; }
+
+/* ═══ 57A 五表：固定列宽 + 主按钮/⋯ 下拉 ═══
+   压缩顺序：文本列(min 120) → 状态/类型(min 70) → 数字(min 60) → 日期(min 90)。
+   本类只承担桌面固定列宽；375 走卡片列表。 */
+.ops-table { table-layout: fixed; }
+.ops-table .ellip {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ops-cell { white-space: nowrap; }
+.ops-table .ops-cell { padding-left: 6px; padding-right: 6px; }
+.monitor-group-body .ops-table .ops-cell { padding-left: 6px; padding-right: 6px; }
+.row-ops { display: flex; align-items: center; gap: 4px; }
+.ops-main {
+  width: 48px; min-height: 44px; display: inline-flex; align-items: center;
+  justify-content: center; padding: 0; border-radius: 6px; font-size: 14px;
+  color: #374151; background: #f3f4f6; border: 1px solid #e5e7eb;
+  cursor: pointer; text-decoration: none;
+}
+.ops-main:hover { background: #e5e7eb; }
+.ops-main[disabled] { opacity: .45; cursor: not-allowed; }
+.ops-more {
+  width: 44px; min-height: 44px; display: inline-flex; align-items: center;
+  justify-content: center; padding: 0; font-size: 20px; line-height: 1;
+  color: #374151; background: #f3f4f6; border: 1px solid #e5e7eb;
+  border-radius: 6px; cursor: pointer;
+}
+.ops-more:hover { background: #e5e7eb; }
+.ops-menu {
+  position: fixed; z-index: 60; width: 168px;
+  display: flex; flex-direction: column; padding: 4px 0;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.ops-menu a, .ops-menu button {
+  min-height: 44px; display: flex; align-items: center; padding: 0 14px;
+  font-size: 14px; text-align: left; color: #1f2937;
+  background: none; border: none; cursor: pointer; text-decoration: none;
+}
+.ops-menu a:hover, .ops-menu button:hover { background: #f3f4f6; }
+.ops-menu > * + * { border-top: 1px solid #f3f4f6; }
+.ops-menu .danger { color: #B91C1C; }
+
+/* 客户总览：文本列 325.7/205.1/203.3 → 236/185/198.6（共省 114.8），其余不动 */
+.cust-table { width: 1035.5px; }
+.cust-table th:nth-child(1) { width: 236px; }
+.cust-table th:nth-child(2) { width: 185px; }
+.cust-table th:nth-child(3) { width: 198.6px; }
+.cust-table th:nth-child(4) { width: 86.7px; }
+.cust-table th:nth-child(5) { width: 86.7px; }
+.cust-table th:nth-child(6) { width: 132.5px; }
+.cust-table th:nth-child(7) { width: 110px; }
+.cust-table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* 费用台账：申请人 249.1→195、费用说明 227.4→210；类型/已收补到 70/60 下限 */
+.fee-table { width: 1037.5px; }
+.fee-table th:nth-child(1) { width: 136.6px; }
+.fee-table th:nth-child(2) { width: 195px; }
+.fee-table th:nth-child(3) { width: 210px; }
+.fee-table th:nth-child(4) { width: 70px; }
+.fee-table th:nth-child(5) { width: 76.4px; }
+.fee-table th:nth-child(6) { width: 60px; }
+.fee-table th:nth-child(7) { width: 76.4px; }
+.fee-table th:nth-child(8) { width: 103.1px; }
+.fee-table th:nth-child(9) { width: 110px; }
+.fee-table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* 操作日志：仅压详情列 550.9→430（文本列可压），其余不动 */
+.audit-table { width: 1029px; }
+.audit-table th:nth-child(1) { width: 158.1px; }
+.audit-table th:nth-child(2) { width: 122.3px; }
+.audit-table th:nth-child(3) { width: 72.5px; }
+.audit-table th:nth-child(4) { width: 136.1px; }
+.audit-table th:nth-child(5) { width: 430px; }
+.audit-table th:nth-child(6) { width: 110px; }
+.audit-table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* 续展提醒：12 列（默认 9 列 + 可选 3 列）。「列」开关控制 addr/agent/notes 显示。
+   勾选 30 / 注册号 90 / 商标名称 120 / 类别 70 / 申请人地址 120(可选) /
+   注册日期 90 / 截止日期 160 / 商品服务 120 / 代理机构 120(可选) /
+   状态 70 / 备注 120(可选) / 操作 200。默认 950，全开 1310。 */
+.monitor-table { table-layout: fixed; }
+.monitor-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monitor-table th.col-sel, .monitor-table td.col-sel { width: 30px; }
+.monitor-table th.col-reg, .monitor-table td.col-reg { width: 90px; }
+.monitor-table th.col-tm, .monitor-table td.col-tm { width: 120px; }
+.monitor-table th.col-cat, .monitor-table td.col-cat { width: 70px; }
+.monitor-table th.col-addr, .monitor-table td.col-addr { width: 120px; }
+.monitor-table th.col-regdate, .monitor-table td.col-regdate { width: 90px; }
+.monitor-table th.col-exp, .monitor-table td.col-exp { width: 200px; }
+.monitor-table td.col-exp { white-space: nowrap; overflow: visible; text-overflow: clip; }
+.monitor-table th.col-goods, .monitor-table td.col-goods { width: 120px; }
+.monitor-table th.col-agent, .monitor-table td.col-agent { width: 120px; }
+.monitor-table th.col-status, .monitor-table td.col-status { width: 70px; }
+.monitor-table th.col-notes, .monitor-table td.col-notes { width: 120px; }
+.monitor-table th.col-ops, .monitor-table td.col-ops { width: 200px; }
+.mon-date { white-space: nowrap; }
+/* 续展表容器：勾选列后横向滚动 */
+.monitor-group-body .table-wrap { overflow-x: auto; }
+/* 列开关面板 */
+.col-toggle-wrap { position: relative; }
+.col-toggle-panel {
+  position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 60;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 6px; min-width: 168px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.col-toggle-item {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 0 10px; font-size: 14px; color: #1f2937; cursor: pointer; border-radius: 6px;
+}
+.col-toggle-item:hover { background: #f3f4f6; }
+.col-toggle-item input { width: 16px; height: 16px; cursor: pointer; }
+/* 列显示提示 */
+.renewal-col-tip {
+  margin: 0 16px 8px; padding: 8px 12px; font-size: 13px; line-height: 1.4;
+  color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px;
+}
+
+/* 57B 费用台账作废行：整行弱色 + 灰色「已作废」标签 */
+.fee-void td { color: #9ca3af !important; }
+.fee-void-tag {
+  display: inline-block; margin-right: 6px; padding: 1px 6px;
+  font-size: 11px; background: #e5e7eb; border-radius: 4px; white-space: nowrap;
+}
+
+/* 用户管理（iframe 页）：前 6 列沿用原宽（897），操作列 142.6 → 110（2 按钮档），表宽 1007.4 */
+.users-table { width: 1007.4px; }
+.users-table th:nth-child(1) { width: 174.1px; }
+.users-table th:nth-child(2) { width: 174.1px; }
+.users-table th:nth-child(3) { width: 102.3px; }
+.users-table th:nth-child(4) { width: 119.6px; }
+.users-table th:nth-child(5) { width: 85.4px; }
+.users-table th:nth-child(6) { width: 241.9px; }
+.users-table th:nth-child(7) { width: 110px; }
+.users-table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* 复制反馈提示 */
+.op-toast {
+  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
+  z-index: 80; padding: 10px 16px; border-radius: 8px;
+  background: rgba(17, 24, 39, .92); color: #fff; font-size: 13px;
+  pointer-events: none;
+}
+
+/* 操作日志移动卡片 */
+.audit-card-list { display: none; }
+.audit-card {
+  border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px;
+  margin-bottom: 8px; background: #fff; font-size: 13px;
+}
+.ac-top { display: flex; justify-content: space-between; gap: 8px; color: #4B5563; font-size: 12px; }
+.ac-mid { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.ac-detail { color: #4B5563; line-height: 1.5; margin-bottom: 8px; word-break: break-all; }
+.ac-actions { display: flex; gap: 8px; }
+.ac-actions button {
+  min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid #e5e7eb; background: #f3f4f6; color: #374151; cursor: pointer;
+}
+@media (max-width: 768px) {
+  .audit-table-wrap { display: none !important; }
+  .audit-card-list { display: block !important; }
+}
+
+/* ═══ 56A 徽标可点 + 费用金额可点筛选 ═══ */
+.alert-card { min-height: 44px; cursor: pointer; }
+.alert-red { cursor: default; }
+.fee-stat { cursor: pointer; }
+.fee-stat-on { border-color: #1E6FFF; box-shadow: inset 0 0 0 1px #1E6FFF; }
+.fee-filter-bar {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+  font-size: 13px; color: #334155; background: #F1F5F9; border-top: 1px solid #E2E8F0;
+}
+.fee-filter-clear {
+  margin-left: auto; color: #334155; background: none; border: none;
+  cursor: pointer; font-size: 13px; text-decoration: underline;
+}

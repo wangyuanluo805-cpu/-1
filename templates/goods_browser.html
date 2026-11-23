@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>商品分类表 · 天盛知合</title>
+<script src="/trademark/static/js/categories.js"></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",sans-serif;
+  background:#f5f7fa;color:#1f2937;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+body.embed-mode{background:#fff;}
+a{color:inherit;text-decoration:none;}
+
+.gb-head{background:#0B2A4A;color:#fff;}
+.gb-head-inner{max-width:1200px;margin:0 auto;padding:13px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.gb-brand{font-weight:700;font-size:15px;}
+.gb-brand .gold{color:#F59E0B;}
+.gb-back{font-size:12px;color:#cbd5e1;}
+.gb-back:hover{color:#fff;}
+
+.gb-wrap{max-width:1200px;margin:0 auto;padding:18px 24px 32px;}
+body.embed-mode .gb-wrap{max-width:none;padding:14px 16px 24px;}
+
+.gb-search{display:flex;gap:8px;align-items:center;margin-bottom:14px;}
+.gb-search input{flex:1;min-width:0;height:40px;border:1px solid #d8dee9;border-radius:8px;padding:0 14px;font-size:14px;outline:none;background:#fff;color:#1f2937;}
+.gb-search input::placeholder{color:#9aa5b5;}
+.gb-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
+.gb-clear{flex:0 0 auto;height:40px;padding:0 16px;border:1px solid #d8dee9;border-radius:8px;background:#fff;color:#374151;font-size:13px;cursor:pointer;}
+.gb-clear:hover{border-color:var(--accent);color:var(--accent);}
+
+.gb-main{display:flex;gap:16px;align-items:flex-start;}
+.gb-tree{flex:0 0 256px;width:256px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;max-height:calc(100vh - 190px);overflow:auto;}
+body.embed-mode .gb-tree{max-height:calc(100vh - 120px);}
+.cat{border-bottom:1px solid #f1f5f9;}
+.cat:last-child{border-bottom:none;}
+.cat-row{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;font-size:13px;}
+.cat-row:hover{background:#f8fafc;}
+.cat.open>.cat-row{background:#eef4fc;}
+.cat-no{flex:0 0 58px;color:#94a3b8;font-size:12px;}
+.cat.open .cat-no{color:var(--accent);font-weight:600;}
+.cat-name{flex:1;min-width:0;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cat-cnt{flex:0 0 auto;font-size:11px;color:#94a3b8;}
+.cat-groups{background:#fafcff;}
+.grp{border-top:1px solid #f1f5f9;}
+.grp-row{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 28px;cursor:pointer;font-size:12.5px;color:#475569;}
+.grp-row:hover{background:#eef4fc;}
+.grp-row.open{background:#eef4fc;}
+.grp-code{font-weight:600;color:#0B2A4A;}
+.grp-cnt{margin-left:auto;color:#94a3b8;font-size:11px;}
+.grp-goods{padding:2px 12px 8px 28px;display:flex;flex-direction:column;gap:4px;}
+.goods-row{display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;}
+.goods-row .code{font-family:Consolas,Menlo,monospace;color:#64748b;}
+.goods-name{min-width:0;word-break:break-all;}
+
+.gb-panel{flex:1;min-width:0;background:#fff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;}
+.hint,.loading,.empty{padding:24px 14px;text-align:center;color:#94a3b8;font-size:13px;}
+.res-head,.res-row{display:grid;grid-template-columns:150px minmax(0,1fr) 92px 76px;gap:10px;align-items:start;padding:10px 16px;}
+.res-head{background:#f8fafc;border-bottom:1px solid #eef2f7;font-size:12px;color:#94a3b8;font-weight:600;}
+.res-row{border-bottom:1px solid #f1f5f9;font-size:13px;}
+.res-row:last-of-type{border-bottom:none;}
+.cell-code{display:flex;align-items:center;gap:6px;min-width:0;}
+.cell-code .code{font-family:Consolas,Menlo,monospace;color:#0B2A4A;font-weight:600;}
+.code-tag{font-style:normal;font-size:10px;color:#94a3b8;border:1px solid #e2e8f0;border-radius:4px;padding:0 4px;line-height:1.6;background:#f8fafc;white-space:nowrap;}
+.cell-name{color:#1f2937;word-break:break-all;}
+.alias{color:#94a3b8;font-size:11.5px;margin-top:2px;}
+.cell-cat,.cell-grp{color:#64748b;font-size:12px;word-break:break-all;}
+.res-meta{padding:12px 16px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;}
+
+.gb-foot{text-align:center;color:#94a3b8;font-size:12px;padding:22px 0 4px;}
+
+@media (max-width:768px){
+  .gb-wrap{padding:12px;}
+  .gb-main{flex-direction:column;gap:12px;}
+  .gb-tree{width:100%;flex:0 0 auto;max-height:300px;}
+  body.searching .gb-tree{display:none;}
+  .res-head{display:none;}
+  .res-row{grid-template-columns:1fr;gap:3px;padding:10px 12px;}
+  .cell-cat{color:#94a3b8;}
+  .cell-grp:before{content:"类似群 ";color:#cbd5e1;}
+}
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body class="{% if embed %}embed-mode{% endif %}">
+{% if not embed %}
+<header class="gb-head">
+  <div class="gb-head-inner">
+    <a class="gb-brand" href="/trademark/"><span class="gold">天盛知合</span> · 商品分类表</a>
+    <a class="gb-back" href="/trademark/">返回工作台</a>
+  </div>
+</header>
+{% endif %}
+
+<main class="gb-wrap">
+  <div class="gb-search">
+    <input type="text" id="gbQ" autocomplete="off" placeholder="搜索商品名称或编码，如 电池 / 090007">
+    <button type="button" class="gb-clear" id="gbClear">清空</button>
+  </div>
+  <div class="gb-main">
+    <aside class="gb-tree" id="gbTree"></aside>
+    <section class="gb-panel" id="gbPanel">
+      <div class="hint">选择左侧类别开始浏览</div>
+    </section>
+  </div>
+  <div class="gb-foot">© 2026 天盛知合咨询集团</div>
+</main>
+
+<script>
+(function(){
+  var CATS = window.TRADEMARK_CATEGORIES || [];
+  var catName = {};
+  CATS.forEach(function(p){ catName[p[0]] = p[1]; });
+  var groupsCache = {};
+  var treeEl = document.getElementById('gbTree');
+  var panelEl = document.getElementById('gbPanel');
+  var input = document.getElementById('gbQ');
+  var clearBtn = document.getElementById('gbClear');
+  var debTimer = null;
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function codeTag(code){
+    var c = String(code || '');
+    var tag = c.charAt(0) === 'C' ? '增补' : (c.charAt(0) === 'N' ? '表外' : '');
+    return '<span class="code">' + esc(c) + '</span>' + (tag ? '<i class="code-tag">' + tag + '</i>' : '');
+  }
+
+  function showHint(){
+    document.body.classList.remove('searching');
+    panelEl.innerHTML = '<div class="hint">选择左侧类别开始浏览</div>';
+  }
+
+  // ---------- 左侧类别树 ----------
+  treeEl.innerHTML = CATS.map(function(p){
+    return '<div class="cat" data-cat="' + p[0] + '">'
+      + '<div class="cat-row"><span class="cat-no">第 ' + p[0] + ' 类</span>'
+      + '<span class="cat-name">' + esc(p[1]) + '</span>'
+      + '<span class="cat-cnt" data-cnt="' + p[0] + '">—</span></div>'
+      + '<div class="cat-groups" hidden></div></div>';
+  }).join('');
+
+  CATS.forEach(function(p){
+    fetch('/trademark/api/goods/groups?category=' + p[0])
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!Array.isArray(d)) return;
+        groupsCache[p[0]] = d;
+        var sum = 0;
+        d.forEach(function(g){ sum += (g.count || 0); });
+        var el = treeEl.querySelector('[data-cnt="' + p[0] + '"]');
+        if (el) el.textContent = sum + ' 项';
+      })
+      .catch(function(){});
+  });
+
+  function renderGroups(catEl, catId){
+    var groupsEl = catEl.querySelector('.cat-groups');
+    groupsEl.setAttribute('data-loaded', '1');
+    var list = groupsCache[catId] || [];
+    if (!list.length) {
+      groupsEl.innerHTML = '<div class="empty">该类暂无商品</div>';
+      return;
+    }
+    groupsEl.innerHTML = list.map(function(g){
+      return '<div class="grp" data-group="' + esc(g.code) + '">'
+        + '<div class="grp-row"><span class="grp-code">' + esc(g.code) + '</span>'
+        + '<span class="grp-cnt">' + g.count + ' 项</span></div>'
+        + '<div class="grp-goods" hidden></div></div>';
+    }).join('');
+  }
+
+  function toggleCat(row){
+    var catEl = row.parentElement;
+    var catId = +catEl.getAttribute('data-cat');
+    var groupsEl = catEl.querySelector('.cat-groups');
+    if (!groupsEl.hidden) {
+      groupsEl.hidden = true;
+      catEl.classList.remove('open');
+      return;
+    }
+    catEl.classList.add('open');
+    groupsEl.hidden = false;
+    if (groupsEl.getAttribute('data-loaded') === '1') return;
+    if (groupsCache[catId]) {
+      renderGroups(catEl, catId);
+    } else {
+      fetch('/trademark/api/goods/groups?category=' + catId)
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if (Array.isArray(d)) { groupsCache[catId] = d; renderGroups(catEl, catId); }
+        })
+        .catch(function(){ groupsEl.innerHTML = '<div class="empty">加载失败</div>'; });
+    }
+  }
+
+  function toggleGroup(row){
+    var grpEl = row.parentElement;
+    var goodsEl = grpEl.querySelector('.grp-goods');
+    if (!goodsEl.hidden) {
+      goodsEl.hidden = true;
+      row.classList.remove('open');
+      return;
+    }
+    goodsEl.hidden = false;
+    row.classList.add('open');
+    if (goodsEl.getAttribute('data-loaded') === '1') return;
+    var catEl = grpEl.closest('.cat');
+    var catId = +catEl.getAttribute('data-cat');
+    var group = grpEl.getAttribute('data-group');
+    fetch('/trademark/api/goods?category=' + catId + '&group=' + encodeURIComponent(group))
+      .then(function(r){ return r.json(); })
+      .then(function(list){
+        goodsEl.setAttribute('data-loaded', '1');
+        if (!Array.isArray(list) || !list.length) {
+          goodsEl.innerHTML = '<div class="empty">该类似群暂无商品</div>';
+          return;
+        }
+        goodsEl.innerHTML = list.filter(function(g){ return g.similar_group === group; }).map(function(g){
+          return '<div class="goods-row">' + codeTag(g.code) + '<span class="goods-name">' + esc(g.name) + '</span></div>';
+        }).join('');
+      })
+      .catch(function(){ goodsEl.innerHTML = '<div class="empty">加载失败</div>'; });
+  }
+
+  treeEl.addEventListener('click', function(e){
+    var grpRow = e.target.closest('.grp-row');
+    if (grpRow) { toggleGroup(grpRow); return; }
+    var catRow = e.target.closest('.cat-row');
+    if (catRow) { toggleCat(catRow); }
+  });
+
+  // ---------- 搜索 ----------
+  function renderSearch(q, d){
+    var items = d.items || [];
+    var total = d.total || 0;
+    if (!items.length) {
+      panelEl.innerHTML = '<div class="hint">未找到与「' + esc(q) + '」匹配的商品</div>';
+      return;
+    }
+    var head = '<div class="res-head"><span>编码</span><span>名称</span><span>类别</span><span>类似群</span></div>';
+    var rows = items.map(function(it){
+      var alias = '';
+      if (it.aliases && it.aliases.length) {
+        alias = '<div class="alias">又称：' + it.aliases.map(esc).join(' / ') + '</div>';
+      }
+      return '<div class="res-row">'
+        + '<div class="cell-code">' + codeTag(it.code) + '</div>'
+        + '<div class="cell-name">' + esc(it.name) + alias + '</div>'
+        + '<div class="cell-cat">第 ' + it.category + ' 类</div>'
+        + '<div class="cell-grp">' + esc(it.similar_group || '—') + '</div>'
+        + '</div>';
+    }).join('');
+    panelEl.innerHTML = head + rows
+      + '<div class="res-meta">共 ' + total + ' 条，显示前 ' + items.length + ' 条</div>';
+  }
+
+  function doSearch(){
+    var q = input.value.trim();
+    if (!q) { showHint(); return; }
+    document.body.classList.add('searching');
+    panelEl.innerHTML = '<div class="loading">搜索中…</div>';
+    fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d || d.items === undefined) {
+          panelEl.innerHTML = '<div class="hint">检索失败，请重试</div>';
+          return;
+        }
+        renderSearch(q, d);
+      })
+      .catch(function(){ panelEl.innerHTML = '<div class="hint">检索失败，请重试</div>'; });
+  }
+
+  input.addEventListener('input', function(){
+    clearTimeout(debTimer);
+    debTimer = setTimeout(doSearch, 300);
+  });
+  input.addEventListener('keydown', function(e){
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(debTimer);
+      doSearch();
+    }
+  });
+  clearBtn.addEventListener('click', function(){
+    input.value = '';
+    clearTimeout(debTimer);
+    showHint();
+    input.focus();
+  });
+})();
+</script>
+</body>
+</html>

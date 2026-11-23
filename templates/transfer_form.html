@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商标转让 · 天盛知合</title>
+<script src="/trademark/static/js/categories.js"></script>
+<script src="/trademark/static/js/region_mixin.js"></script>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
+<style>
+body { color: #1F2937; }
+.form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.form-hint { font-size: 0.7rem; color: #9ca3af; margin-top: 2px; }
+.required-star { color: #ef4444; }
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="transferForm()" x-init="init(window.__caseData)">
+<script>window.__caseData = {{ case|tojson }};</script>
+{% if not embed %}
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标转让</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">案件列表</a>
+    <a href="/trademark/classify">商品分类表</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+{% endif %}
+
+<div class="{% if not embed %}page-center{% endif %}">
+<div class="w-full" style="max-width:900px">
+  <div x-show="saved" class="mb-4 px-4 py-2 rounded text-sm font-medium" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" x-text="saved"></div>
+
+  <div x-show="addressMismatch" class="mb-4 px-4 py-3 rounded text-sm" style="background:#fefce8;color:#854d0e;border:1px solid #fde047">
+    <strong>地址不一致提示：</strong>转让人当前地址与商标局原备案地址不同，建议同步提交地址变更申请。
+  </div>
+
+  <div x-show="categoryOverlap.length > 0" class="mb-4 px-4 py-3 rounded text-sm" style="background:#fefce8;color:#854d0e;border:1px solid #fde047">
+    <strong>近似商标提示：</strong>
+    <template x-for="o in categoryOverlap" :key="o.category">
+      <span>类别 <strong x-text="o.category"></strong> 下存在多个商标（<span x-text="o.names"></span>），可能构成近似商标，请确认是否属于同一商标的不同注册号。 </span>
+    </template>
+  </div>
+
+  <div class="mobile-form-tip">该表单字段较多，建议在电脑上填写；手机上可查看与保存草稿</div>
+
+  <form @submit.prevent="save()">
+    <div class="card mb-4">
+      <div class="card-header flex justify-between items-center">
+        <span>{% if case %}编辑{% else %}新建{% endif %}商标转让 · 案件信息</span>
+        <span x-show="caseId" x-text="form.status==='confirmed'?'已确认':'草稿'"
+          :class="form.status==='confirmed'?'status-confirmed':'status-draft'"></span>
+      </div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div class="col-span-2">
+          <label class="form-label">案件编号 <span class="required-star">*</span></label>
+          <input type="text" x-model="form.case_no" class="form-input" required>
+          <p class="form-hint">格式：BY-ZR0001，系统自动生成可修改</p>
+        </div>
+        <div class="col-span-2">
+          <label class="form-label">商标信息 <span class="required-star">*</span></label>
+          <p class="form-hint">同一转让人名下多枚商标可合并申请，每行一个商标</p>
+          <div style="border:1px solid #e5e7eb;border-radius:6px;padding:8px;background:#fafbfc;">
+            <template x-for="(reg, idx) in form.registrations" :key="idx">
+              <div class="flex items-center gap-2" style="padding:4px 0;" :style="idx>0?'border-top:1px solid #f0f0f0;margin-top:4px;padding-top:8px;':''">
+                <span class="text-xs text-gray-400" style="min-width:20px;" x-text="idx+1+'.'"></span>
+                <input type="text" x-model="reg.registration_no" class="form-input" style="flex:1.2" required placeholder="注册号" :required="idx===0">
+                <input type="text" x-model="reg.trademark_name" class="form-input" style="flex:1" placeholder="商标名称">
+                <input type="text" x-model="reg.category" class="form-input" style="flex:0.6" placeholder="类别，如29,30">
+                <button type="button" @click="removeRegistration(idx)" x-show="form.registrations.length > 1"
+                  style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:1.1rem;padding:2px 6px;" title="删除此行">&times;</button>
+              </div>
+            </template>
+            <button type="button" @click="addRegistration()" class="add-reg-btn"
+              style="margin-top:6px;background:none;border:1px dashed #1e40af;color:#1e40af;cursor:pointer;padding:4px 12px;border-radius:4px;font-size:0.8rem;width:100%;">+ 添加商标</button>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">日期 <span class="required-star">*</span></label>
+          <input type="date" x-model="form.fill_date" class="form-input" required>
+        </div>
+      </div>
+    </div>
+
+    <!-- 转让人（出让方） -->
+    <div class="card mb-4">
+      <div class="card-header">转让人信息（出让方）</div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">转让人名称(中文) <span class="required-star">*</span></label>
+          <input type="text" x-model="formExtra.transferor_name" class="form-input" required placeholder="出让方营业执照全称">
+        </div>
+        <div x-show="formExtra.transferor_applicant_type === '法人组织'">
+          <label class="form-label">统一社会信用代码</label>
+          <input type="text" x-model="formExtra.transferor_credit_code" class="form-input" maxlength="18" placeholder="个体营业执照代码 / 企业信用代码">
+        </div>
+        <div x-show="formExtra.transferor_applicant_type === '自然人'">
+          <label class="form-label">身份证号 <span class="required-star">*</span></label>
+          <input type="text" x-model="formExtra.transferor_id_number" class="form-input" maxlength="18" placeholder="18位身份证号码">
+        </div>
+        <div>
+          <label class="form-label">申请人类型</label>
+          <select x-model="formExtra.transferor_applicant_type" class="form-input">
+            <option value="法人组织">法人组织</option>
+            <option value="自然人">自然人</option>
+          </select>
+        </div>
+        <div class="col-span-2">
+          <label class="form-label">转让人地址</label>
+          <input type="text" x-model="formExtra.transferor_address" class="form-input" placeholder="出让方地址">
+          <p class="form-hint">法人须与转让人营业执照「住所」一致（含省/市/区/街道/门牌号）；自然人填身份证住址或通讯地址</p>
+        </div>
+        <div>
+          <label class="form-label">原备案地址</label>
+          <input type="text" x-model="formExtra.transferor_original_address" class="form-input" placeholder="该商标在商标局备案的原地址">
+          <p class="form-hint">如与转让人地址不一致，保存时将提示变更申请</p>
+        </div>
+        <div>
+          <label class="form-label">转让人邮编</label>
+          <input type="text" x-model="formExtra.transferor_zip" class="form-input" maxlength="6" inputmode="numeric" placeholder="6位数字，如130000">
+          <p class="form-hint">填写转让人地址对应的6位邮编</p>
+        </div>
+        <div>
+          <label class="form-label">转让人联系人</label>
+          <input type="text" x-model="formExtra.transferor_contact" class="form-input">
+        </div>
+        <div>
+          <label class="form-label">转让人电话</label>
+          <input type="text" x-model="formExtra.transferor_phone" class="form-input">
+        </div>
+      </div>
+    </div>
+
+    <!-- 受让人（受让方） -->
+    <div class="card mb-4">
+      <div class="card-header">受让人信息（受让方）</div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">受让人名称(中文) <span class="required-star">*</span></label>
+          <input type="text" x-model="form.applicant_name" class="form-input" required placeholder="受让方营业执照全称">
+        </div>
+        <div x-show="form.applicant_type === '法人组织'">
+          <label class="form-label">统一社会信用代码</label>
+          <input type="text" x-model="form.credit_code" class="form-input" maxlength="18" placeholder="18位社会信用代码">
+        </div>
+        <div x-show="form.applicant_type === '自然人'">
+          <label class="form-label">身份证号 <span class="required-star">*</span></label>
+          <input type="text" x-model="form.id_number" class="form-input" maxlength="18" placeholder="18位身份证号码">
+        </div>
+        <div>
+          <label class="form-label">申请人类型</label>
+          <select x-model="form.applicant_type" class="form-input" @change="onApplicantTypeChange()">
+            <option value="法人组织">法人组织</option>
+            <option value="自然人">自然人</option>
+          </select>
+        </div>
+        <div class="col-span-2">
+          <label class="form-label">受让人地址(中文) <span class="required-star">*</span></label>
+          <div x-show="form.applicant_type === '法人组织'">
+            <div class="grid grid-cols-3 gap-2 mb-2">
+              <select x-model="addrProvince" @change="onProvinceChange()" class="form-input">
+                <option value="">请选择省份</option>
+                <template x-for="p in getProvinces()" :key="p">
+                  <option :value="p" x-text="p"></option>
+                </template>
+              </select>
+              <select x-model="addrCity" @change="onCityChange()" class="form-input" :disabled="!addrProvince">
+                <option value="">请选择城市</option>
+                <template x-for="c in getCities()" :key="c">
+                  <option :value="c" x-text="c"></option>
+                </template>
+              </select>
+              <select x-model="addrDistrict" @change="syncAddress()" class="form-input" :disabled="!addrCity">
+                <option value="">请选择区/县</option>
+                <template x-for="d in getDistricts()" :key="d">
+                  <option :value="d" x-text="d"></option>
+                </template>
+              </select>
+            </div>
+            <input type="text" x-model="addrDetail" @input="syncAddress()" class="form-input" placeholder="街道/路 + 门牌号，如：XX路XX号XX大厦XX室">
+            <p class="form-hint">须与受让人营业执照「住所」完全一致（含省/市/区/街道/门牌号）</p>
+          </div>
+          <div x-show="form.applicant_type === '自然人'">
+            <input type="text" x-model="form.applicant_address" class="form-input" placeholder="身份证住址或通讯地址">
+            <p class="form-hint">自然人可填身份证住址或通讯地址，须冠省/市/区</p>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">受让人邮编</label>
+          <input type="text" x-model="formExtra.transferee_zip" class="form-input" maxlength="6" inputmode="numeric" placeholder="6位数字，如130000">
+          <p class="form-hint">填写受让人地址对应的6位邮编</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 联系信息 -->
+    <div class="card mb-4">
+      <div class="card-header">联系信息</div>
+      <div class="p-6 grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">联系人</label>
+          <input type="text" x-model="form.contact_person" class="form-input">
+        </div>
+        <div>
+          <label class="form-label">联系电话</label>
+          <input type="text" x-model="form.contact_phone" class="form-input">
+        </div>
+        <div class="col-span-2">
+          <label class="form-label">联系地址</label>
+          <input type="text" x-model="form.contact_address" class="form-input" placeholder="国内联系地址">
+        </div>
+        <div>
+          <label class="form-label">邮政编码</label>
+          <input type="text" x-model="form.zip_code" class="form-input" placeholder="130000">
+        </div>
+        <div>
+          <label class="form-label">电子邮箱</label>
+          <input type="email" x-model="form.email" class="form-input">
+        </div>
+      </div>
+    </div>
+
+    <!-- 代理机构 -->
+    <div class="card mb-4">
+      <div class="card-header">代理机构信息</div>
+      <div class="p-6 grid grid-cols-3 gap-4">
+        <div>
+          <label class="form-label">代理机构</label>
+          <select x-model="form.agent_org" class="form-input">
+            <option value="">请选择</option>
+            <option value="吉林省博元天盛知识产权服务有限公司">吉林省博元天盛知识产权服务有限公司</option>
+            <option value="吉林省智享卓凡知识产权服务有限公司">吉林省智享卓凡知识产权服务有限公司</option>
+            <option value="自行办理">自行办理</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">代理联系人</label>
+          <select x-model="form.agent_contact" @change="onAgentContactChange()" class="form-input">
+            <option value="">请选择</option>
+            <option value="罗望元">罗望元</option>
+            <option value="秦博">秦博</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">代理电话</label>
+          <input type="text" x-model="form.agent_phone" class="form-input" readonly>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-between">
+      <div class="flex gap-3 form-submit-bar">
+        <button type="submit" class="btn btn-primary" :disabled="saving">
+          <span x-show="!saving">保存</span><span x-show="saving">保存中...</span>
+        </button>
+        <button type="button" x-show="caseId" @click="generate()" :disabled="generating" class="btn btn-orange">
+          <span x-show="!generating">生成文件(.zip)</span><span x-show="generating">生成中...</span>
+        </button>
+      </div>
+      <a href="{{ back_url or '/trademark/' }}" class="btn btn-outline btn-sm self-center">{{ back_label or '返回列表' }}</a>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function transferForm() {
+  return {
+    ...regionMixin(),
+    caseId: null, saving: false, saved: '', generating: false,
+    addressMismatch: false, categoryOverlap: [],
+    form: {case_no:'',applicant_name:'',applicant_address:'',trademark_name:'',credit_code:'',id_number:'',contact_person:'',contact_phone:'',fill_date:'',status:'draft',agent_org:'',agent_contact:'',agent_phone:'',zip_code:'130000',case_type:'transfer',registration_no:'',contact_address:'',contact_zip:'',email:'',form_extra:'{}',applicant_type:'法人组织',registrations:[{registration_no:'',trademark_name:'',category:''}]},
+    formExtra: {transferor_name:'',transferor_address:'',transferor_original_address:'',transferor_credit_code:'',transferor_id_number:'',transferor_contact:'',transferor_phone:'',transferor_applicant_type:'法人组织',transferor_zip:'',transferee_zip:''},
+    categoryOptions: window.TRADEMARK_CATEGORIES || [],
+    onAgentContactChange() {
+      var map = {'罗望元':'18543125804','秦博':'15567078082'};
+      this.form.agent_phone = map[this.form.agent_contact] || '';
+    },
+    init(data) {
+      var self = this;
+      var addrToParse = data && data.applicant_address ? data.applicant_address : null;
+      this.initRegion(addrToParse);
+      if (data) {
+        this.caseId = data.id;
+        var fields = ['case_no','applicant_name','applicant_address','trademark_name','credit_code','id_number','contact_person','contact_phone','fill_date','agent_org','agent_contact','agent_phone','zip_code','case_type','registration_no','contact_address','contact_zip','email','applicant_type'];
+        fields.forEach(function(f) { if (data[f] !== undefined && data[f] !== null) self.form[f] = data[f]; });
+        // 多注册号兼容：旧案件无 registrations 字段时自动转换
+        if (!data.registrations || !Array.isArray(data.registrations) || data.registrations.length === 0) {
+          self.form.registrations = [{registration_no: data.registration_no || '', trademark_name: data.trademark_name || ''}];
+        } else {
+          self.form.registrations = data.registrations;
+        }
+        if (data.form_extra) {
+          try { self.formExtra = JSON.parse(data.form_extra); } catch(e) { self.formExtra = {transferor_name:'',transferor_address:'',transferor_original_address:'',transferor_credit_code:'',transferor_id_number:'',transferor_contact:'',transferor_phone:'',transferor_applicant_type:'法人组织',transferor_zip:'',transferee_zip:''}; }
+          self.formExtra.transferor_id_number = self.formExtra.transferor_id_number || '';
+          self.formExtra.transferor_original_address = self.formExtra.transferor_original_address || '';
+        }
+        if (data.applicant_address) this.initRegion(data.applicant_address);
+        this.form.form_extra = data.form_extra || '{}';
+        this.caseId = data.id;
+      } else {
+        this.form.case_no = '{{ case_no }}';
+        var draft = localStorage.getItem('trademark_transfer_draft');
+        if (draft) { try { var d = JSON.parse(draft); Object.assign(this.form, d.form || {}); if (d.formExtra) this.formExtra = d.formExtra; } catch(e) {} }
+        setInterval(function() {
+          if (!self.caseId) localStorage.setItem('trademark_transfer_draft', JSON.stringify({form: self.form, formExtra: self.formExtra}));
+        }, 5000);
+      }
+    },
+    syncAddress() {
+      var parts = [];
+      if (this.addrProvince) parts.push(this.addrProvince);
+      if (this.addrCity) parts.push(this.addrCity);
+      if (this.addrDistrict) parts.push(this.addrDistrict);
+      if (this.addrDetail) parts.push(this.addrDetail);
+      this.form.applicant_address = parts.join('');
+    },
+    onApplicantTypeChange() {
+      if (this.form.applicant_type === '自然人') {
+        this.form.credit_code = '';
+      } else {
+        this.form.id_number = '';
+      }
+    },
+    checkCategoryOverlap() {
+      var catMap = {};
+      var regs = this.form.registrations;
+      for (var i = 0; i < regs.length; i++) {
+        var cats = (regs[i].category || '').replace(/，/g, ',').replace(/、/g, ',').split(',').map(function(c) { return c.trim(); }).filter(Boolean);
+        var label = regs[i].registration_no || regs[i].trademark_name || ('商标' + (i + 1));
+        for (var j = 0; j < cats.length; j++) {
+          if (!catMap[cats[j]]) catMap[cats[j]] = [];
+          catMap[cats[j]].push(label);
+        }
+      }
+      var overlaps = [];
+      Object.keys(catMap).forEach(function(cat) {
+        if (catMap[cat].length > 1) overlaps.push({category: cat, names: catMap[cat].join('、')});
+      });
+      this.categoryOverlap = overlaps;
+    },
+    addRegistration() {
+      this.form.registrations.push({registration_no:'', trademark_name:'', category:''});
+    },
+    removeRegistration(idx) {
+      if (this.form.registrations.length > 1) this.form.registrations.splice(idx, 1);
+      this.checkCategoryOverlap();
+    },
+    async save() {
+      this.saving = true;
+      this.addressMismatch = false;
+      this.checkCategoryOverlap();
+      if (this.formExtra.transferor_original_address && this.formExtra.transferor_address && this.formExtra.transferor_original_address.trim() !== this.formExtra.transferor_address.trim()) {
+        this.addressMismatch = true;
+        this.saving = false;
+        return;
+      }
+      this.syncAddress();
+      this.form.form_extra = JSON.stringify(this.formExtra);
+      var payload = {...this.form}; delete payload.status;
+      if (this.caseId) payload.id = this.caseId;
+      var r = await fetch('/trademark/api/case', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      var d = await r.json();
+      if (d.ok) {
+        this.caseId = d.id; this.saved = '保存成功！';
+        localStorage.removeItem('trademark_transfer_draft');
+        setTimeout(function(self) { self.saved = ''; }, 2000, this);
+        if (window.parent !== window) window.parent.postMessage('case-saved', window.location.origin);
+      } else {
+        this.saved = '保存失败: ' + (d.error || '');
+        setTimeout(function(self) { self.saved = ''; }, 3000, this);
+      }
+      this.saving = false;
+    },
+    async generate() {
+      this.generating = true;
+      var a = document.createElement('a');
+      a.href = '/trademark/api/transfer/' + this.caseId + '/generate';
+      a.download = ''; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      this.generating = false;
+    }
+  }
+}
+</script>
+</body>
+</html>

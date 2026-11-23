@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>我的商标档案 · 天盛知合</title>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<script src="/trademark/static/js/timelocal.js?v=1"></script>
+<style>
+:root{
+  --navy:#0B2A4A;
+  --tag-bg:#E8F0FA;
+  --line:#e5e7eb;
+  --muted:#6b7280;
+  --soft:#94a3b8;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",sans-serif;
+  background:#f5f7fa;color:#1f2937;font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+a{color:inherit;}
+
+/* 顶栏 */
+.topbar{background:var(--navy);color:#fff;}
+.topbar-inner{max-width:1080px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;}
+.brand{font-weight:700;font-size:15px;text-decoration:none;color:#fff;}
+.brand .gold{color:#F59E0B;}
+.logout{color:#cbd5e1;font-size:12px;text-decoration:none;}
+.logout:hover{color:#fff;}
+
+/* 内容区 */
+.wrap{max-width:1080px;margin:0 auto;padding:24px 24px 40px;}
+
+/* 欢迎条 */
+.welcome{background:#fff;border:1px solid var(--line);border-left:4px solid #F59E0B;border-radius:8px;padding:18px 20px;margin-bottom:16px;}
+.welcome-hi{font-size:20px;font-weight:700;color:var(--navy);}
+.welcome-hi .nm{color:var(--navy);}
+.welcome-sub{font-size:13px;color:var(--muted);margin-top:4px;}
+
+/* 统计卡 — 与管理端统一规格（96px 高 / 8px 圆角 / 16px 20px 内边距 / 28px 数字） */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;}
+.stat{display:flex;flex-direction:column;justify-content:center;height:96px;box-sizing:border-box;background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:16px 20px;text-align:left;}
+.stat-num{font-size:28px;font-weight:700;color:var(--navy);line-height:1.2;}
+.stat-label{font-size:13px;color:#6B7280;line-height:1.4;margin-top:6px;}
+.stat-pos .stat-num{color:#16A34A;}
+.stat-alert{background:#FEF2F2;border-color:#FECACA;}
+.stat-alert .stat-num{color:#DC2626;}
+.stat-zero .stat-num{color:#6B7280;}
+
+/* 两栏 */
+.cols{display:flex;gap:20px;align-items:flex-start;}
+.col-main{flex:1 1 auto;min-width:0;}
+.col-side{flex:0 0 340px;width:340px;}
+
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+.section-head h2{font-size:16px;font-weight:700;color:#111827;}
+.section-head h2 .count{color:var(--muted);font-weight:500;font-size:13px;}
+
+/* 按钮 */
+.btn-primary{display:inline-block;background:#2563EB;color:#fff;border:none;border-radius:6px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;text-align:center;line-height:1.4;}
+.btn-primary:hover{background:#1D4ED8;}
+.btn-primary:disabled{opacity:.6;cursor:default;}
+.btn-ghost{display:inline-block;background:#fff;color:#2563EB;border:1px solid #2563EB;border-radius:6px;padding:5px 14px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;line-height:1.5;}
+.btn-ghost:hover{background:var(--tag-bg);}
+.btn-sm{padding:8px 14px;font-size:13px;}
+.btn-full{display:block;width:100%;}
+
+/* 商标卡 */
+.tm-list{display:flex;flex-direction:column;gap:10px;}
+.tm-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;}
+.tm-thumb{width:64px;height:64px;border-radius:8px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--soft);}
+.tm-info{flex:1;min-width:0;}
+.tm-name{font-weight:700;font-size:15px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tm-meta{display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap;}
+.tm-cat{font-size:12px;color:var(--muted);}
+.tm-time{font-size:12px;color:var(--soft);margin-top:5px;}
+.tm-order{display:inline-block;max-width:100%;font-size:12px;color:var(--navy);background:#f1f5f9;border-radius:4px;padding:2px 8px;margin-top:5px;}
+.badge{display:inline-block;font-size:11px;font-weight:600;color:#fff;padding:2px 9px;border-radius:999px;line-height:1.6;}
+.b-draft{color:#6B7280;background:rgba(107,114,128,.12);}
+.b-submitted{color:#3B82F6;background:rgba(59,130,246,.12);}
+.b-confirmed{color:#2563EB;background:rgba(37,99,235,.12);}
+.b-review{color:#F59E0B;background:rgba(245,158,11,.12);}
+.b-done{color:#22C55E;background:rgba(34,197,94,.12);}
+.view-link{color:var(--navy);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap;padding:6px 2px;flex-shrink:0;}
+.view-link:hover{text-decoration:underline;}
+
+/* 空状态 */
+.empty{background:#fff;border:1px dashed #cbd5e1;border-radius:8px;padding:48px 20px;text-align:center;}
+.empty svg{color:var(--soft);margin-bottom:14px;}
+.empty p{font-size:14px;color:var(--muted);margin-bottom:18px;}
+.empty .empty-title{font-size:16px;font-weight:700;color:#111827;margin-bottom:8px;}
+.empty .empty-sub{font-size:13px;color:var(--muted);margin-bottom:18px;}
+
+/* 档案卡 */
+.profile-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;}
+.profile-card .section-head{margin-bottom:10px;}
+.pf-name{font-size:18px;font-weight:700;color:var(--navy);line-height:1.4;word-break:break-all;margin-bottom:8px;}
+.tag{display:inline-block;background:var(--tag-bg);color:var(--navy);padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;margin-bottom:6px;}
+.pf-row{display:flex;font-size:13px;padding:9px 0;border-bottom:1px solid #f1f5f9;}
+.pf-row:last-child{border-bottom:none;}
+.pf-row .k{color:var(--soft);width:110px;flex-shrink:0;}
+.pf-row .v{flex:1;color:#1f2937;word-break:break-all;}
+.more-toggle{background:none;border:none;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer;padding:12px 0 2px;display:inline-flex;align-items:center;gap:4px;}
+.more-toggle svg{transition:transform .2s;}
+.more-toggle.open svg{transform:rotate(180deg);}
+
+/* 编辑态 */
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600;}
+.field input,.field select{width:100%;height:38px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-size:14px;outline:none;background:#fff;font-family:inherit;color:#1f2937;}
+.field input:focus,.field select:focus{border-color:#2563EB;}
+.readonly{display:flex;align-items:center;gap:7px;height:38px;padding:0 10px;background:#f8fafc;border:1px solid var(--line);border-radius:6px;color:var(--soft);font-size:13px;}
+.readonly svg{flex-shrink:0;color:#b0bac7;}
+.readonly span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* 页脚 / 提示 */
+.footer{text-align:center;color:var(--soft);font-size:12px;padding:28px 0 4px;}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 20px;border-radius:6px;font-size:13px;z-index:100;max-width:90%;text-align:center;}
+
+@media (max-width:768px){
+  .wrap{padding:16px;}
+  .topbar-inner{padding:12px 16px;}
+  .stats{grid-template-columns:repeat(2,1fr);}
+  .cols{flex-direction:column;}
+  .col-side{width:100%;flex:none;}
+  .section-head .btn-primary,.section-head .btn-sm{width:100%;display:block;}
+  .col-side .btn-primary{width:100%;display:block;}
+  .tm-card{padding:12px;gap:12px;}
+  .tm-thumb{width:56px;height:56px;}
+  .field input,.field select{font-size:16px;height:44px;}
+  .btn-primary,.btn-ghost,.btn-sm,.btn-full{min-height:44px;}
+  .view-link{min-height:44px;display:inline-flex;align-items:center;}
+  .more-toggle{min-height:44px;}
+  .logout{min-height:44px;display:inline-flex;align-items:center;}
+  .brand{min-height:44px;display:inline-flex;align-items:center;}
+}
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body>
+<div x-data="home()" x-init="init()">
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/trademark/customer/" class="brand"><span class="gold">天盛知合</span> · 我的商标档案</a>
+      <a href="/trademark/logout" class="logout">退出</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- 欢迎条 -->
+    <section class="welcome">
+      <div class="welcome-hi">您好，<span class="nm" x-text="profile.name || user.username || '客户'"></span></div>
+      <div class="welcome-sub">这里是您的商标档案，可查看申请进度、管理联系方式。</div>
+    </section>
+
+    <!-- 统计卡 -->
+    <section class="stats">
+      <div class="stat" :class="stats.total>0?'':'stat-zero'"><div class="stat-num" x-text="stats.total"></div><div class="stat-label">我的商标</div></div>
+      <div class="stat" :class="stats.progress>0?'':'stat-zero'"><div class="stat-num" x-text="stats.progress"></div><div class="stat-label">办理中</div></div>
+      <div class="stat" :class="stats.registered>0?'stat-pos':'stat-zero'"><div class="stat-num" x-text="stats.registered"></div><div class="stat-label">已注册</div></div>
+      <div class="stat" :class="stats.todo>0?'stat-alert':'stat-zero'"><div class="stat-num" x-text="stats.todo"></div><div class="stat-label">需您处理</div></div>
+    </section>
+
+    <div class="cols">
+
+      <!-- 左栏：我的商标 -->
+      <section class="col-main">
+        <div class="section-head">
+          <h2>我的商标 <span class="count">（<span x-text="myCases.length"></span>）</span></h2>
+          <a href="/trademark/classify" class="btn-primary btn-sm">+ 新建商标申请</a>
+        </div>
+
+        <div class="tm-list" x-show="myCases.length>0">
+          <template x-for="c in myCases" :key="c.id">
+            <div class="tm-card">
+              <div class="tm-thumb" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V4a2 2 0 0 1 2-2h8l8.59 8.59a2 2 0 0 1 0 2.82Z"/>
+                  <circle cx="7" cy="7" r="1.2"/>
+                </svg>
+              </div>
+              <div class="tm-info">
+                <div class="tm-name" x-text="c.trademark_name || '未命名商标'"></div>
+                <div class="tm-meta">
+                  <span class="tm-cat" x-text="catLabel(c)"></span>
+                  <span class="badge" :class="badgeClass(c.display_status)" x-text="c.display_status || '草稿'"></span>
+                </div>
+                <div class="tm-time" x-text="'提交时间 ' + fmtDate(c.created_at)"></div>
+                <template x-if="c.order_no">
+                  <div class="tm-order" x-text="orderLine(c)"></div>
+                </template>
+              </div>
+              <a class="view-link" :href="'/trademark/case/' + c.id">查看</a>
+            </div>
+          </template>
+        </div>
+
+        {% if not has_cases %}
+        <div class="empty">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <path d="M12 8v8M8 12h8"/>
+          </svg>
+          <p class="empty-title">您还没有进行中的商标申请</p>
+          <p class="empty-sub">选择商品类别后即可提交，顾问会在 1 个工作日内联系您</p>
+          <a href="/trademark/classify" class="btn-primary">开始申请</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <!-- 右栏：我的档案 -->
+      <aside class="col-side">
+        <div class="profile-card">
+          <div class="section-head">
+            <h2>我的档案</h2>
+            <button type="button" class="btn-ghost" @click="toggleEdit()" x-text="editing ? '取消' : '编辑'"></button>
+          </div>
+
+          <!-- 查看态 -->
+          <div x-show="!editing">
+            <div class="pf-name" x-text="profile.name || user.username || '未填写'"></div>
+            <span class="tag" x-show="profile.industry" x-text="profile.industry"></span>
+            <span class="tag" x-show="!profile.industry" style="background:#f1f5f9;color:#94a3b8">未填写行业</span>
+
+            <div class="pf-row"><span class="k">编号</span><span class="v" x-text="profile.customer_no || '—'"></span></div>
+            <div class="pf-row"><span class="k">联系人</span><span class="v" x-text="profile.contact_person || '—'"></span></div>
+            <div class="pf-row"><span class="k">联系电话</span><span class="v" x-text="profile.contact_phone || '—'"></span></div>
+
+            <button type="button" class="more-toggle" :class="showMore ? 'open' : ''" @click="showMore=!showMore">
+              <span x-text="showMore ? '收起完整信息' : '查看完整信息'"></span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div x-show="showMore">
+              <div class="pf-row"><span class="k">统一社会信用代码</span><span class="v" x-text="profile.credit_code || '—'"></span></div>
+              <div class="pf-row"><span class="k">地址</span><span class="v" x-text="profile.contact_address || '—'"></span></div>
+              <div class="pf-row" x-show="profile.id_number"><span class="k">身份证号</span><span class="v" x-text="profile.id_number"></span></div>
+            </div>
+          </div>
+
+          <!-- 编辑态 -->
+          <div x-show="editing">
+            <div class="field">
+              <label>公司名 / 姓名</label>
+              <div class="readonly">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span x-text="profile.name || user.username || '未填写'"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label>统一社会信用代码</label>
+              <div class="readonly">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span x-text="profile.credit_code || '—'"></span>
+              </div>
+            </div>
+            <div class="field"><label>联系人</label><input type="text" x-model="editForm.contact_person" placeholder="您的姓名"></div>
+            <div class="field">
+              <label>联系电话</label>
+              <input type="tel" x-model="editForm.contact_phone" placeholder="手机号" maxlength="11">
+              <div x-show="editForm.contact_phone && !/^1\d{10}$/.test(editForm.contact_phone)" style="color:#dc2626;font-size:12px;margin-top:4px">手机号应为 11 位，以 1 开头</div>
+            </div>
+            <div class="field"><label>地址</label><input type="text" x-model="editForm.contact_address" placeholder="营业执照地址 / 联系地址"></div>
+            <div class="field">
+              <label>行业</label>
+              <select x-model="editForm.industry">
+                <option value="">请选择行业</option>
+                <template x-for="ind in industries" :key="ind"><option :value="ind" x-text="ind"></option></template>
+              </select>
+            </div>
+            <button type="button" class="btn-primary btn-full" @click="saveProfile()" :disabled="saving" x-text="saving ? '保存中...' : '保存'"></button>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+
+    <div class="footer">© 2026 天盛知合咨询集团</div>
+  </main>
+
+  <div class="toast" x-show="toast" x-text="toast"></div>
+</div>
+
+<script>
+function home() {
+  return {
+    user: {{ user|tojson }},
+    profile: {},
+    myCases: [],
+    editing: false,
+    saving: false,
+    showMore: false,
+    editForm: {contact_person:'', contact_phone:'', contact_address:'', industry:''},
+    industries: ['餐饮','食品','服装','酒水','科技','教育','医疗','建筑','美妆','家居','文化传媒','金融','旅游','汽车','农业','电商','宠物','体育','法律','物流'],
+    toast: '',
+
+    async init() {
+      await Promise.all([this.loadProfile(), this.loadMyCases()]);
+    },
+
+    async loadProfile() {
+      var r = await fetch('/trademark/api/customer/profile');
+      if (r.ok) {
+        var d = await r.json();
+        if (d.ok) {
+          this.profile = d.profile || {};
+          this.resetEditForm();
+        }
+      }
+    },
+
+    async loadMyCases() {
+      var r = await fetch('/trademark/api/customer/my-cases');
+      if (r.ok) {
+        var d = await r.json();
+        this.myCases = d.cases || [];
+      }
+    },
+
+    resetEditForm() {
+      this.editForm = {
+        contact_person: this.profile.contact_person || '',
+        contact_phone: this.profile.contact_phone || '',
+        contact_address: this.profile.contact_address || '',
+        industry: this.profile.industry || ''
+      };
+    },
+
+    toggleEdit() {
+      if (this.editing) {
+        this.editing = false;
+        this.resetEditForm();
+      } else {
+        this.resetEditForm();
+        this.editing = true;
+      }
+    },
+
+    get stats() {
+      var total = this.myCases.length, registered = 0;
+      this.myCases.forEach(function(c) {
+        var s = c.display_status || '草稿';
+        if (s === '已下证' || c.status === 'registered' || c.status === '已注册') registered++;
+      });
+      var todo = 0;
+      this.myCases.forEach(function(c) { if ((c.status || '').trim() === 'draft') todo++; });
+      return {total: total, progress: total - registered, registered: registered, todo: todo};
+    },
+
+    badgeClass(s) {
+      return ({'草稿':'b-draft','已提交':'b-submitted','已确认':'b-confirmed','审核中':'b-review','已下证':'b-done'})[s] || 'b-draft';
+    },
+
+    catLabel(c) {
+      if (c.categories) {
+        return '第' + String(c.categories).replace(/,/g, '、') + '类';
+      }
+      return c.case_no || '';
+    },
+
+    fmtDate(dt) {
+      return dt ? tzDate(dt) : '—';
+    },
+
+    orderLine(c) {
+      var no = c.order_no || '';
+      if (c.accepted_at) return '来源订单 ' + no + ' · ' + (c.assignee || '—') + ' 已于 ' + fmtDate(c.accepted_at) + ' 接单';
+      if (c.assignee) return '来源订单 ' + no + ' · 已分配给 ' + c.assignee;
+      return '来源订单 ' + no + ' · 待接单';
+    },
+
+    async saveProfile() {
+      if (this.editForm.contact_phone && !/^1\d{10}$/.test(this.editForm.contact_phone)) {
+        this.showToast('手机号应为 11 位，以 1 开头');
+        return;
+      }
+      this.saving = true;
+      var r = await fetch('/trademark/api/customer/profile', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(this.editForm)
+      });
+      this.saving = false;
+      if (r.ok) {
+        await this.loadProfile();
+        this.editing = false;
+        this.showToast('档案已保存');
+      } else {
+        var e = {};
+        try { e = await r.json(); } catch (err) {}
+        this.showToast(e.error || '保存失败');
+      }
+    },
+
+    showToast(msg) {
+      var self = this;
+      this.toast = msg;
+      setTimeout(function() { self.toast = ''; }, 2200);
+    }
+  };
+}
+</script>
+</body>
+</html>

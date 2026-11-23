@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>{% if user and user['role']=='admin' %}{{ {'renewal':'商标续展','change':'商标变更','transfer':'商标转让'}.get(case.case_type or 'new','案件管理') }} · 天盛知合{% else %}案件详情 · 天盛知合{% endif %}</title>
+<style>
+:root{
+  --navy:#0B2A4A;
+  --tag-bg:#E8F0FA;
+  --line:#e5e7eb;
+  --muted:#6b7280;
+  --soft:#94a3b8;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",sans-serif;
+  background:#f5f7fa;color:#1f2937;font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+a{color:inherit;}
+
+.topbar{background:var(--navy);color:#fff;}
+.topbar-inner{max-width:1080px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.brand{font-weight:700;font-size:15px;text-decoration:none;color:#fff;}
+.brand .gold{color:#F59E0B;}
+.topbar-links{display:flex;align-items:center;gap:16px;}
+.nav-link{color:#cbd5e1;font-size:12px;text-decoration:none;}
+.nav-link:hover{color:#fff;}
+.logout{color:#cbd5e1;font-size:12px;text-decoration:none;}
+.logout:hover{color:#fff;}
+
+.wrap{max-width:1080px;margin:0 auto;padding:24px 24px 40px;}
+
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px;}
+.card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);}
+.card-header .title{font-size:16px;font-weight:700;color:var(--navy);}
+.ord-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 20px;background:#f8fafc;border-bottom:1px solid var(--line);font-size:13px;color:#374151;}
+.ord-bar .ord-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:#94a3b8;}
+.ord-bar .ord-dot.pending{background:#C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.15);}
+.ord-bar .ord-dot.active{background:#2563EB;box-shadow:0 0 0 3px rgba(30,90,184,.15);}
+.ord-bar .ord-dot.done{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.15);}
+.ord-bar .ord-lab{color:var(--soft);}
+.ord-bar .ord-val{font-weight:600;color:var(--navy);}
+.badge{display:inline-block;font-size:11px;font-weight:600;color:#fff;padding:2px 9px;border-radius:999px;line-height:1.6;}
+.b-draft{color:#6B7280;background:rgba(107,114,128,.12);}
+.b-confirmed{color:#2563EB;background:rgba(37,99,235,.12);}
+.b-submitted{color:#3B82F6;background:rgba(59,130,246,.12);}
+.b-review{color:#F59E0B;background:rgba(245,158,11,.12);}
+.b-done{color:#22C55E;background:rgba(34,197,94,.12);}
+
+.body{padding:8px 20px 20px;}
+
+/* 办理进度 */
+.progress{display:flex;gap:6px;padding:14px 0 6px;border-bottom:1px solid #f1f5f9;margin-bottom:6px;}
+.p-step{flex:1;min-width:0;text-align:center;position:relative;}
+.p-step .dot{position:relative;z-index:1;width:24px;height:24px;line-height:24px;border-radius:50%;margin:0 auto 6px;font-size:12px;font-weight:700;background:#eef2f7;color:#94a3b8;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;}
+.p-step .p-name{font-size:13px;color:#94a3b8;font-weight:600;white-space:nowrap;}
+.p-step .p-desc{font-size:11px;color:#a8b3c2;margin-top:4px;line-height:1.45;}
+.p-step.done .dot{background:#e8f0fa;color:#2563EB;border-color:#c7dbf5;}
+.p-step.done .p-name{color:#2563EB;}
+.p-step.cur .dot{background:#0B2A4A;color:#fff;border-color:#0B2A4A;box-shadow:0 0 0 3px rgba(11,42,74,.12);}
+.p-step.cur .p-name{color:#0B2A4A;}
+.p-step.cur .p-desc{color:#374151;}
+.p-step .p-time{font-size:10px;color:#94a3b8;margin-top:2px;}
+.p-empty{font-size:12px;color:#a8b3c2;text-align:center;padding:8px 0;}
+.p-line{position:absolute;top:11px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:#eef2f7;}
+.p-step.done .p-line{background:#c7dbf5;}
+.p-step:last-child .p-line{display:none;}
+.row{display:flex;font-size:14px;padding:11px 0;border-bottom:1px solid #f1f5f9;}
+.row:last-child{border-bottom:none;}
+.row .k{color:var(--soft);width:110px;flex-shrink:0;}
+.row .v{flex:1;color:#1f2937;word-break:break-all;}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{display:inline-block;background:var(--tag-bg);color:var(--navy);padding:3px 12px;border-radius:999px;font-size:12px;font-weight:600;}
+
+.goods-head{display:flex;align-items:baseline;gap:8px;margin:14px 0 8px;}
+.goods-head:first-child{margin-top:4px;}
+.goods-head .cat{font-size:14px;font-weight:700;color:var(--navy);}
+.goods-head .cnt{font-size:12px;color:var(--soft);}
+.goods-list{display:flex;flex-direction:column;gap:6px;}
+.goods-item{display:flex;align-items:center;gap:10px;font-size:13px;color:#1f2937;background:#f8fafc;border:1px solid #eef2f7;border-radius:6px;padding:8px 12px;}
+.goods-item .grp{font-size:11px;color:var(--soft);flex-shrink:0;}
+
+.img-box{display:flex;justify-content:center;padding:8px 0 4px;}
+.img-box img{max-width:100%;max-height:320px;object-fit:contain;border-radius:6px;}
+.img-empty{color:var(--soft);font-size:13px;text-align:center;padding:24px 0;}
+
+.back{display:inline-block;margin-top:4px;font-size:13px;color:var(--navy);text-decoration:none;font-weight:600;}
+.back:hover{text-decoration:underline;}
+
+.footer{text-align:center;color:var(--soft);font-size:12px;padding:28px 0 4px;}
+
+@media (max-width:768px){
+  .wrap{padding:16px;}
+  .topbar-inner{padding:12px 16px;}
+  .row{flex-direction:column;gap:2px;}
+  .row .k{width:auto;}
+  .progress{flex-direction:column;gap:0;padding-top:6px;}
+  .p-step{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:7px 0;}
+  .p-step .dot{margin:0;flex-shrink:0;}
+  .p-step .p-name{font-size:13px;}
+  .p-step .p-desc{margin-top:2px;}
+  .p-step .p-text{flex:1;min-width:0;}
+  .p-line{top:auto;left:11px;right:auto;width:2px;height:calc(100% - 4px);background:#eef2f7;}
+  .nav-link,.logout,.back,.brand{min-height:44px;display:inline-flex;align-items:center;}
+  .topbar-links{gap:10px;flex-wrap:wrap;}
+}
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body>
+{% set st = display_status or '草稿' %}
+{% set status_cls = {
+  '草稿':'b-draft', '已提交':'b-submitted', '已确认':'b-confirmed',
+  '审核中':'b-review', '已下证':'b-done'
+} %}
+
+<header class="topbar">
+  <div class="topbar-inner">
+    {% if user and user['role']=='admin' %}
+    <a href="/trademark/cases" class="brand"><span class="gold">天盛知合</span> · 商标上报工具</a>
+    <div class="topbar-links">
+      <a href="/trademark/cases" class="nav-link">案件列表</a>
+      <a href="/trademark/logout" class="logout">退出</a>
+    </div>
+    {% else %}
+    <a href="/trademark/customer/" class="brand"><span class="gold">天盛知合</span> · 我的商标档案</a>
+    <div class="topbar-links">
+      <a href="/trademark/customer/" class="nav-link">我的档案</a>
+      <a href="/trademark/logout" class="logout">退出</a>
+    </div>
+    {% endif %}
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="card">
+    <div class="card-header">
+      <span class="title">案件详情</span>
+      <span class="badge {{ status_cls.get(st, 'b-draft') }}">{{ st }}</span>{% if user and user['role']=='admin' %}<a href="/trademark/case/{{ case.id }}/edit?from=detail" style="margin-left:auto;font-size:13px;font-weight:600;color:#fff;background:var(--navy);padding:6px 14px;border-radius:6px;text-decoration:none;">编辑此案件</a>{% endif %}
+    </div>
+    {% if order_info %}
+    <div class="ord-bar" id="orderStatusBar">
+      <span class="ord-dot {{ 'done' if order_info.accepted_at else ('active' if order_info.assignee else 'pending') }}"></span>
+      {% if order_info.accepted_at %}
+      <span>来源订单 <span class="ord-val">{{ order_info.order_no or '—' }}</span> · {{ order_info.assignee or '—' }} 已于 {{ order_info.accepted_at_local or '—' }} 接单</span>
+      {% elif order_info.assignee %}
+      <span>来源订单 <span class="ord-val">{{ order_info.order_no or '—' }}</span> · 已分配给 <span class="ord-val">{{ order_info.assignee }}</span></span>
+      {% else %}
+      <span>来源订单 <span class="ord-val">{{ order_info.order_no or '—' }}</span> · 待接单</span>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="body">
+      {% set steps = [
+        ('提交申请', '资料待确认，顾问会在 1 个工作日内联系您'),
+        ('顾问审核', '资料已确认，正在准备递交材料'),
+        ('递交商标局', '已递交商标局，等待受理通知'),
+        ('审查公告', '商标局审查中，留意驳回通知'),
+        ('注册完成', '已核准注册，可在「我的商标」中下载证书')
+      ] %}
+      {% set future_descs = {
+        2: '资料确认后，顾问将准备递交材料',
+        3: '递交后将收到受理通知',
+        4: '受理后进入审查，留意驳回通知',
+        5: '核准注册后可在此下载证书'
+      } %}
+      {% set done_descs = {
+        1: '资料已提交',
+        2: '资料审核已完成',
+        3: '已递交商标局，已收到受理通知',
+        4: '审查已通过，已核准注册'
+      } %}
+      <div class="progress">
+        {% for name, desc in steps %}
+        <div class="p-step {{ 'done' if loop.index < progress_step else ('cur' if loop.index == progress_step else '') }}">
+          <div class="dot">{% if loop.index < progress_step %}<svg viewBox="0 0 12 12" width="10" height="10"><polyline points="2,6 5,9 10,3" fill="none" stroke="#2563EB" stroke-width="1.6"/></svg>{% else %}{{ loop.index }}{% endif %}</div>
+          <div class="p-text">
+            <div class="p-name">{{ name }}</div>
+            <div class="p-desc">{% if loop.index > progress_step %}{{ future_descs[loop.index] }}{% elif loop.index < progress_step %}{{ done_descs[loop.index] }}{% elif loop.index == 1 and (case.status or '')|trim == 'submitted' and status_log %}资料已提交{% else %}{{ desc }}{% endif %}</div>
+            {% if loop.index <= progress_step and step_times.get(loop.index) %}<div class="p-time">{{ step_times[loop.index] }}</div>{% endif %}
+          </div>
+          <div class="p-line"></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if not status_log %}<div class="p-empty">暂无流转记录</div>{% endif %}
+      <div class="row"><span class="k">案件编号</span><span class="v">{{ case.case_no or '—' }}</span></div>
+      <div class="row"><span class="k">商标名称</span><span class="v">{{ case.trademark_name or '—' }}</span></div>
+      <div class="row"><span class="k">申请人名称</span><span class="v">{{ case.applicant_name or '—' }}</span></div>
+      <div class="row"><span class="k">申请人地址</span><span class="v">{{ case.applicant_address or case.contact_address or '—' }}</span></div>
+      <div class="row">
+        <span class="k">注册类别</span>
+        <span class="v">
+          {% if case.categories %}
+          <span class="chips">
+            {% for c in case.categories %}
+            <span class="chip" data-cat="{{ c }}">第{{ c }}类</span>
+            {% endfor %}
+          </span>
+          {% else %}—{% endif %}
+        </span>
+      </div>
+      <div class="row"><span class="k">提交时间</span><span class="v">{{ created_at_local or '—' }}</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><span class="title">商标图样</span></div>
+    <div class="body">
+      {% if case.image_url %}
+      <div class="img-box"><img src="{{ case.image_url }}" alt="商标图样"></div>
+      {% else %}
+      <div class="img-empty">未上传商标图样</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><span class="title">已选商品清单</span></div>
+    <div class="body">
+      {% if item_groups %}
+        {% for g in item_groups %}
+        <div class="goods-head">
+          <span class="cat">第{{ g.category }}类</span>
+          <span class="cnt">{{ g.goods|length }} 项</span>
+        </div>
+        <div class="goods-list">
+          {% for name in g.goods %}
+          <div class="goods-item"><span>{{ name }}</span></div>
+          {% else %}
+          <div class="goods-item"><span style="color:#94a3b8">暂无已选商品</span></div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="goods-item"><span style="color:#94a3b8">暂无已选商品</span></div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if user and user['role']=='admin' %}
+  <section class="card">
+    <div class="card-header"><span class="title">状态流转记录</span></div>
+    <div class="body">
+      {% if status_log %}
+      {% for lg in status_log|reverse %}
+      <div class="row"><span class="k">{{ lg.created_at_local or '—' }}</span><span class="v">{{ lg.operator or '—' }} · {{ lg.from_status or '—' }} &rarr; {{ lg.to_status or '—' }}{% if lg.note %} · {{ lg.note }}{% endif %}</span></div>
+      {% endfor %}
+      {% if status_log|length <= 1 %}
+      {% if {'draft':'草稿','confirmed':'已确认','submitted':'已提交'}.get(status_log[-1].to_status, '草稿') != st %}
+      <div class="p-empty">当前状态由案件状态字段直接判定；该案件为 57E 之前的历史案件，仅保留一条回填记录</div>
+      {% endif %}
+      {% endif %}
+      {% else %}
+      <div class="p-empty">暂无流转记录</div>
+      {% endif %}
+    </div>
+  </section>
+  <a href="/trademark/cases" class="back">&larr; 返回案件列表</a>
+  {% else %}
+  <a href="/trademark/customer/" class="back">&larr; 返回我的商标档案</a>
+  {% endif %}
+
+  <div class="footer">© 2026 天盛知合咨询集团</div>
+</main>
+
+<script src="/trademark/static/js/categories.js"></script>
+<script>
+(function(){
+  var map = {};
+  (window.TRADEMARK_CATEGORIES || []).forEach(function(p){ map[p[0]] = p[1]; });
+  var chips = document.querySelectorAll('.chip[data-cat]');
+  for (var i = 0; i < chips.length; i++) {
+    var n = chips[i].getAttribute('data-cat');
+    if (map[n]) chips[i].textContent = '第' + n + '类 · ' + map[n];
+  }
+  var heads = document.querySelectorAll('.goods-head .cat');
+  for (var j = 0; j < heads.length; j++) {
+    var t = heads[j].textContent.match(/\d+/);
+    if (t && map[t[0]]) heads[j].textContent = '第' + t[0] + '类 · ' + map[t[0]];
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客户订单 · 天盛知合</title>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<script src="/trademark/static/js/timelocal.js?v=1"></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
+<style>
+  .ord-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .ord-pending-pill{font-size:12px;color:#B91C1C;background:#fef2f2;border:1px solid #fecaca;border-radius:999px;padding:3px 10px;white-space:nowrap;}
+  .ord-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+  .ord-dot.red{background:#B91C1C;box-shadow:0 0 0 3px rgba(185,28,28,.12);}
+  .ord-dot.orange{background:#B45309;}
+  .ord-table-wrap{overflow-x:auto;}
+  .ord-no{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:#0B2A4A;}
+  .ord-time{white-space:nowrap;color:#4B5563;font-variant-numeric:tabular-nums;}
+  .ord-case{font-size:11px;color:#6B7280;margin-top:2px;white-space:nowrap;}
+  .ord-st{font-size:13px;white-space:nowrap;}
+  .ord-st.done{color:#047857;font-weight:600;}
+  .ord-st.cancelled{color:#6B7280;}
+  .ord-actions select{padding:5px 8px;border:1px solid #d8dee9;border-radius:6px;font-size:12px;color:#374151;background:#fff;outline:none;min-height:32px;}
+  .ord-actions select:focus{border-color:#1E6FFF;box-shadow:0 0 0 3px rgba(30,111,255,.15);}
+  .ord-actions .btn{min-height:32px;}
+  .ord-empty{text-align:center;padding:48px 16px;color:#6B7280;font-size:13px;}
+  .ord-no a{color:#0B2A4A;text-decoration:none;border-bottom:1px dashed #9db3cc;}
+  .ord-no a:hover{color:#1E6FFF;border-bottom-color:#1E6FFF;}
+  .ord-modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px;}
+  .ord-modal-card{background:#fff;border-radius:10px;box-shadow:0 18px 48px rgba(11,42,74,.25);width:100%;max-width:380px;padding:18px 20px;}
+  .ord-modal-title{font-size:15px;font-weight:700;color:#0B2A4A;margin-bottom:14px;}
+  .ord-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;}
+  .ord-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .ord-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:999;background:#0B2A4A;color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;box-shadow:0 8px 24px rgba(11,42,74,.25);}
+  @media (max-width:768px){
+    .ord-table-wrap{overflow-x:auto;}
+    .ord-actions select{min-height:40px;}
+    .ord-actions .btn{min-height:40px;padding:0 14px;}
+  }
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="ordersAdmin()" x-init="loadOrders(); loadHandlers()">
+{% if not embed %}
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 客户订单</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/dashboard">返回工作台</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+{% endif %}
+
+<div class="{% if not embed %}page-center{% endif %}">
+<div class="w-full">
+
+  <div class="card">
+    <div class="card-header flex justify-between items-center" style="gap:12px;flex-wrap:wrap;">
+      <span>客户订单 <span class="text-xs" style="color:#4B5563">（按提交时间倒序，红点=未读待接单 / 橙点=已查看待接单）</span></span>
+      <div class="ord-tools">
+        <span class="ord-pending-pill" x-show="pendingCount > 0" x-cloak>待接单 <b x-text="pendingCount"></b> 单</span>
+        <button type="button" class="btn btn-outline btn-sm" @click="loadOrders()">刷新</button>
+      </div>
+    </div>
+    <div class="ord-table-wrap">
+      <table class="table" x-cloak>
+        <thead>
+          <tr>
+            <th>订单号</th><th>提交时间</th><th>客户</th><th>类型</th>
+            <th>商标·主体</th><th>状态</th><th>处理人</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="o in orders" :key="o.id">
+            <tr>
+              <td class="ord-no">
+                <a x-show="o.case_id" :href="'/trademark/case/' + o.case_id" x-text="o.order_no"></a>
+                <span x-show="!o.case_id" x-text="o.order_no"></span>
+              </td>
+              <td class="ord-time" x-text="tzShift(o.created_at) || '—'"></td>
+              <td x-text="o.customer_name || '—'"></td>
+              <td x-text="typeLabel(o.case_type)"></td>
+              <td>
+                <div x-text="o.subject || '—'"></div>
+                <div class="ord-case" x-show="o.case_no" x-text="'案件号 ' + o.case_no"></div>
+              </td>
+              <td class="ord-st">
+                <span class="ord-dot" :class="dotClass(o)" x-show="o.status==='pending'"></span>
+                <span x-text="statusLabel(o)"></span>
+              </td>
+              <td x-text="o.assignee || '—'"></td>
+              <td class="ord-actions">
+                <button type="button" class="btn btn-primary btn-sm" x-show="o.status==='pending'"
+                        @click="accept(o)" :disabled="busy===o.id"
+                        x-text="busy===o.id ? '接单中…' : '接单'"></button>
+                <button type="button" class="btn btn-outline btn-sm"
+                        x-show="o.status==='pending' || o.status==='accepted'"
+                        @click="openAssign(o, 'assign')">分配</button>
+                <button type="button" class="btn btn-outline btn-sm" x-show="o.status==='accepted'"
+                        @click="openAssign(o, 'reassign')">转派</button>
+                <button type="button" class="btn btn-outline btn-sm" x-show="o.status==='accepted'"
+                        @click="returnOrder(o)">退回</button>
+                <select x-show="o.status==='accepted' || o.status==='processing'"
+                        :value="o.status === 'processing' ? 'processing' : 'accepted'"
+                        @change="setStatus(o, $event.target.value)">
+                  <option value="accepted" disabled>已接单</option>
+                  <option value="processing">处理中</option>
+                  <option value="done">已完成</option>
+                </select>
+                <span class="ord-st done" x-show="o.status==='done'">已完成</span>
+                <span class="ord-st cancelled" x-show="o.status==='cancelled'">已取消</span>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <div class="ord-empty" x-show="!orders.length" x-cloak>暂无订单。客户在「新建商标申请」提交后会出现在这里。</div>
+  </div>
+
+</div>
+</div>
+
+<div class="ord-modal" x-show="assignModal.open" x-cloak @click.self="assignModal.open=false">
+  <div class="ord-modal-card">
+    <div class="ord-modal-title" x-text="(assignModal.mode==='reassign' ? '转派订单' : '分配订单') + ' · ' + assignModal.orderNo"></div>
+    <label class="form-label" style="display:block;margin-bottom:6px;font-size:13px;color:#4B5563">处理人</label>
+    <select x-model="assignModal.assignee" class="form-input" style="width:100%">
+      <template x-for="h in handlers" :key="h"><option :value="h" x-text="h"></option></template>
+    </select>
+    <div class="ord-modal-actions">
+      <button type="button" class="btn btn-outline btn-sm" @click="assignModal.open=false">取消</button>
+      <button type="button" class="btn btn-primary btn-sm" @click="submitAssign()" :disabled="assignModal.busy"
+              x-text="assignModal.busy ? '提交中…' : '确定'"></button>
+    </div>
+  </div>
+</div>
+
+<div class="ord-toast" x-show="toast" x-cloak x-text="toast"></div>
+
+<script>
+function ordersAdmin() {
+  return {
+    orders: [],
+    pendingCount: 0,
+    busy: 0,
+    handlers: [],
+    toast: '',
+    assignModal: { open: false, mode: 'assign', order: null, orderNo: '', assignee: '', busy: false },
+    showToast(msg) {
+      var self = this;
+      this.toast = msg;
+      clearTimeout(this._tt);
+      this._tt = setTimeout(function () { self.toast = ''; }, 2200);
+    },
+    async loadOrders() {
+      var r = await fetch('/trademark/api/orders');
+      if (!r.ok) { this.showToast('加载失败，请刷新重试'); return; }
+      var d = await r.json();
+      this.orders = d.orders || [];
+      this.pendingCount = this.orders.filter(function (o) { return o.status === 'pending'; }).length;
+    },
+    async loadHandlers() {
+      var r = await fetch('/trademark/api/orders/handlers');
+      if (!r.ok) return;
+      var d = await r.json();
+      this.handlers = d.handlers || [];
+    },
+    openAssign(o, mode) {
+      this.assignModal = {
+        open: true,
+        mode: mode,
+        order: o,
+        orderNo: o.order_no,
+        assignee: o.assignee || this.handlers[0] || '',
+        busy: false
+      };
+    },
+    async submitAssign() {
+      var m = this.assignModal;
+      if (!m.assignee) { this.showToast('请选择处理人'); return; }
+      m.busy = true;
+      var path = m.mode === 'reassign' ? '/reassign' : '/assign';
+      var r = await fetch('/trademark/api/orders/' + m.order.id + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assignee: m.assignee })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      m.busy = false;
+      if (!r.ok || !d.ok) { this.showToast(d.error || '操作失败'); return; }
+      this.assignModal.open = false;
+      this.showToast((m.mode === 'reassign' ? '已转派给 ' : '已分配给 ') + m.assignee);
+      await this.loadOrders();
+      this.notifyParent();
+    },
+    async returnOrder(o) {
+      if (!window.confirm('确认将订单 ' + o.order_no + ' 退回待接单？处理人将被清空。')) return;
+      var r = await fetch('/trademark/api/orders/' + o.id + '/return', { method: 'POST' });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok || !d.ok) { this.showToast(d.error || '退回失败'); return; }
+      this.showToast('已退回待接单');
+      await this.loadOrders();
+      this.notifyParent();
+    },
+    typeLabel(t) {
+      return { new: '注册申请', renewal: '续展', change: '变更', transfer: '转让', poa: '委托书' }[t] || (t || '—');
+    },
+    statusLabel(o) {
+      if (o.status === 'pending') return o.seen_at ? '已查看 · 待接单' : '待接单';
+      return { accepted: '已接单', processing: '处理中', done: '已完成', cancelled: '已取消' }[o.status] || o.status;
+    },
+    dotClass(o) {
+      if (o.status !== 'pending') return '';
+      return o.seen_at ? 'orange' : 'red';
+    },
+    notifyParent() {
+      try { window.parent.postMessage('orders-updated', '*'); } catch (e) {}
+    },
+    async accept(o) {
+      this.busy = o.id;
+      var r = await fetch('/trademark/api/orders/' + o.id + '/accept', { method: 'POST' });
+      var d = await r.json().catch(function () { return {}; });
+      this.busy = 0;
+      if (!r.ok || !d.ok) { this.showToast(d.error || '接单失败'); return; }
+      this.showToast('已接单 · 处理人 ' + (d.order && d.order.assignee ? d.order.assignee : ''));
+      await this.loadOrders();
+      this.notifyParent();
+    },
+    async setStatus(o, status) {
+      if (!status) return;
+      var r = await fetch('/trademark/api/orders/' + o.id + '/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: status })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok || !d.ok) { this.showToast(d.error || '更新失败'); await this.loadOrders(); return; }
+      this.showToast('状态已更新为「' + this.statusLabel(d.order) + '」');
+      await this.loadOrders();
+      this.notifyParent();
+    }
+  };
+}
+</script>
+</body>
+</html>

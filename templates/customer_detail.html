@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客户档案 · 天盛知合</title>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<script src="/trademark/static/js/timelocal.js?v=1"></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<style>
+  /* 客户档案（docketing 工作台）专属样式 */
+  .deadline-item {
+    display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem 1rem;
+    border: 1px solid rgba(0,0,0,0.06); border-left: 3px solid #e5e7eb; border-radius: 0.375rem;
+    background: #fff;
+  }
+  .deadline-item.dl-grace, .deadline-item.dl-urgent { border-left-color: #dc2626; background: #fef2f2; }
+  .deadline-item.dl-emergency { border-left-color: #ea580c; background: #fff7ed; }
+  .deadline-item.dl-near { border-left-color: #f59e0b; }
+  .deadline-item.dl-watch { border-left-color: #d97706; }
+  .deadline-item.dl-normal { border-left-color: #16a34a; }
+  .deadline-item.dl-expired, .deadline-item.dl-done, .deadline-item.dl-none { opacity: 0.55; }
+  .deadline-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 0.4rem; }
+  .deadline-main { flex: 1; min-width: 0; }
+  .deadline-type { font-weight: 600; font-size: 0.85rem; }
+  .deadline-tag { padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; margin-left: 0.25rem; }
+  .deadline-tm { color: #6b7280; font-size: 0.8rem; }
+  .deadline-due { font-size: 0.8rem; color: #374151; margin-top: 0.2rem; }
+  .deadline-actions { flex-shrink: 0; display: flex; gap: 0.5rem; align-items: center; }
+  .followup-item { display: flex; gap: 0.75rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid rgba(0,0,0,0.04); }
+  @media (max-width: 768px) {
+    .deadline-item { flex-wrap: wrap; }
+    .deadline-actions { width: 100%; justify-content: flex-end; }
+  }
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="customerDetail()" x-init="load()">
+{% if not embed %}
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">客户总览</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+{% endif %}
+
+<div class="{% if not embed %}page-center{% endif %}">
+<div class="w-full{% if not embed %} max-w-5xl{% endif %}">
+
+  <!-- 头部：返回 + 客户名 + 快捷发起 -->
+  <div class="flex items-center justify-between mb-4" style="flex-wrap:wrap;gap:0.5rem">
+    <div class="flex items-center gap-3" style="flex-wrap:wrap">
+      <a href="/trademark/" {% if embed %}target="_top"{% endif %} class="link text-sm">← 客户总览</a>
+      <h1 class="text-xl font-bold" x-text="customer.name||'客户档案'"></h1>
+      <span class="customer-level" x-text="customer.level" x-show="customer.level && customer.level!=='普通'"></span>
+    </div>
+    <div class="flex gap-2">
+      <a href="/trademark/classify{% if embed %}?embed=1{% endif %}" class="btn btn-primary btn-sm">+ 新申请</a>
+      <a :href="'/trademark/renewal/new?customer_id='+customerId" class="btn btn-outline btn-sm">发起续展</a>
+    </div>
+  </div>
+
+  <!-- 客户信息卡 -->
+  <div class="card mb-4">
+    <div class="card-header">客户信息</div>
+    <div class="p-4 grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0.75rem 1.5rem">
+      <div><div class="text-xs" style="color:#9ca3af">客户编号</div><div class="font-medium" x-text="customer.customer_no||'—'"></div></div>
+      <div><div class="text-xs" style="color:#9ca3af">统一社会信用代码</div><div class="font-medium" x-text="customer.credit_code||'—'"></div></div>
+      <div><div class="text-xs" style="color:#9ca3af">联系人</div><div x-text="customer.contact_person||'—'"></div></div>
+      <div><div class="text-xs" style="color:#9ca3af">联系电话</div><div x-text="customer.contact_phone||'—'"></div></div>
+      <div><div class="text-xs" style="color:#9ca3af">邮箱</div><div x-text="customer.email||'—'"></div></div>
+      <div><div class="text-xs" style="color:#9ca3af">代理机构</div><div x-text="customer.agent_org||'—'"></div></div>
+      <div><div class="text-xs" style="color:#9ca3af">联系地址</div><div x-text="customer.contact_address||'—'"></div></div>
+    </div>
+  </div>
+
+  <!-- 期限事件看板（核心） -->
+  <div class="card mb-4">
+    <div class="card-header flex justify-between items-center" style="flex-wrap:wrap;gap:0.5rem">
+      <span>期限事件（商机）<span class="text-xs" style="color:#9ca3af;font-weight:400">按紧急度排序</span></span>
+      <span class="status-draft" x-show="summary.pending_deadline_count>0" x-text="'待办 '+summary.pending_deadline_count"></span>
+    </div>
+    <div class="p-4 space-y-2">
+      <template x-for="d in sortedDeadlines" :key="d.id">
+        <div class="deadline-item" :class="'dl-'+d.level">
+          <div class="deadline-dot" :style="'background:'+toneColor(d.tone)"></div>
+          <div class="deadline-main">
+            <div class="flex items-center" style="flex-wrap:wrap">
+              <span class="deadline-type" x-text="d.type_label"></span>
+              <span class="deadline-tag" :style="'color:'+toneColor(d.tone)+';background:'+toneBg(d.tone)" x-text="d.label"></span>
+            </div>
+            <div class="deadline-tm" x-text="(d.trademark_name||'')+' · '+(d.registration_no||'')"></div>
+            <div class="deadline-due">
+              <template x-if="d.deadline_type==='three_year'">
+                <span>注册满 3 年 · 建议准备使用证据防撤三</span>
+              </template>
+              <template x-if="d.deadline_type!=='three_year'">
+                <span>截止 <strong x-text="d.due_date||'—'"></strong><span x-show="d.days_left!==null" x-text="daysText(d.days_left)"></span></span>
+              </template>
+            </div>
+          </div>
+          <div class="deadline-actions">
+            <button x-show="d.status==='pending'" @click="setDeadline(d.id,'done')" class="btn btn-success btn-sm">完成</button>
+            <button x-show="d.status==='pending'" @click="setDeadline(d.id,'dismissed')" class="link text-sm" style="background:none;border:none;cursor:pointer">忽略</button>
+          </div>
+        </div>
+      </template>
+      <div x-show="sortedDeadlines.length===0" class="text-center text-gray-400 py-8">暂无期限事件</div>
+    </div>
+  </div>
+
+  <!-- 名下商标资产 -->
+  <div class="card mb-4">
+    <div class="card-header">名下商标资产（<span x-text="summary.trademark_count"></span>）</div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>注册号</th><th>商标名称</th><th>类别</th><th>注册日期</th><th>截止日期</th><th>状态</th></tr></thead>
+      <tbody>
+        <template x-for="t in trademarks" :key="t.id">
+          <tr>
+            <td class="font-medium" x-text="t.registration_no"></td>
+            <td x-text="t.trademark_name||'-'"></td>
+            <td x-text="t.category||'-'"></td>
+            <td x-text="t.registration_date||'-'" style="white-space:nowrap"></td>
+            <td x-text="t.expiry_date||'-'" style="white-space:nowrap"></td>
+            <td x-text="t.status==='converted'?'已转案件':(t.status==='discarded'?'已放弃':'监控中')"></td>
+          </tr>
+        </template>
+        <tr x-show="trademarks.length===0"><td colspan="6" class="text-center text-gray-400 py-8">暂无商标</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- 在办案件 -->
+  <div class="card mb-4">
+    <div class="card-header">在办案件（<span x-text="cases.length"></span>）</div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>案件编号</th><th>类型</th><th>商标/申请人</th><th>状态</th></tr></thead>
+      <tbody>
+        <template x-for="c in cases" :key="c.id">
+          <tr>
+            <td><a :href="'/trademark/case/'+c.id" class="link" x-text="c.case_no"></a></td>
+            <td><span class="tag-new" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']"></span></td>
+            <td x-text="c.trademark_name||c.applicant_name||'-'"></td>
+            <td><span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'"></span></td>
+          </tr>
+        </template>
+        <tr x-show="cases.length===0"><td colspan="4" class="text-center text-gray-400 py-8">暂无案件</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- 费用（仅管理员） -->
+  <div class="card mb-4" x-show="isAdmin">
+    <div class="card-header">费用（未收 ¥<span x-text="summary.unpaid_amount"></span>）</div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>费用说明</th><th>类型</th><th>金额</th><th>已收</th><th>未收</th></tr></thead>
+      <tbody>
+        <template x-for="f in fees" :key="f.id">
+          <tr>
+            <td x-text="f.description"></td>
+            <td x-text="f.fee_type" style="font-size:0.8rem"></td>
+            <td x-text="'¥'+f.amount"></td>
+            <td style="color:#16a34a" x-text="'¥'+f.paid"></td>
+            <td :style="(f.amount-f.paid)>0?'color:#dc2626':'color:#6b7280'" x-text="'¥'+(f.amount-f.paid)"></td>
+          </tr>
+        </template>
+        <tr x-show="fees.length===0"><td colspan="5" class="text-center text-gray-400 py-8">暂无费用</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- 跟进记录 -->
+  <div class="card mb-4">
+    <div class="card-header">跟进记录</div>
+    <div class="p-4">
+      <div class="flex gap-2 mb-3" style="flex-wrap:wrap">
+        <select x-model="followForm.channel" class="form-input" style="width:100px;flex-shrink:0">
+          <option>电话</option><option>微信</option><option>短信</option><option>邮件</option><option>面访</option>
+        </select>
+        <input type="text" x-model="followForm.content" class="form-input" style="flex:1;min-width:200px" placeholder="记一次跟进：如「已电话确认续展意向，客户答复3天后回信」" @keydown.enter="addFollowup()">
+        <button class="btn btn-primary btn-sm" @click="addFollowup()">记跟进</button>
+      </div>
+      <div class="space-y-2">
+        <template x-for="f in followups" :key="f.id">
+          <div class="followup-item">
+            <span class="status-confirmed" x-text="f.channel"></span>
+            <span style="flex:1" x-text="f.content"></span>
+            <span class="text-xs" style="color:#9ca3af" x-text="tzShift(f.created_at)"></span>
+          </div>
+        </template>
+        <div x-show="followups.length===0" class="text-center text-gray-400 py-4">暂无跟进记录</div>
+      </div>
+    </div>
+  </div>
+
+  <footer style="text-align:center;color:#9ca3af;font-size:0.75rem;padding:1rem 0">© 2026 天盛知合咨询集团</footer>
+</div>
+</div>
+
+<script>
+function customerDetail() {
+  return {
+    customerId: {{ customer_id }},
+    isAdmin: {{ 'true' if user.role == 'admin' else 'false' }},
+    customer: {},
+    trademarks: [], deadlines: [], cases: [], fees: [], followups: [],
+    summary: {trademark_count:0, case_count:0, pending_deadline_count:0, unpaid_amount:0},
+    followForm: {channel:'电话', content:''},
+    loading: true,
+
+    async load() {
+      var r = await fetch('/trademark/api/customer/'+this.customerId);
+      if (r.ok) {
+        var d = await r.json();
+        this.customer = d.customer || {};
+        this.trademarks = d.trademarks || [];
+        this.deadlines = d.deadlines || [];
+        this.cases = d.cases || [];
+        this.fees = d.fees || [];
+        this.followups = d.followups || [];
+        this.summary = d.summary || this.summary;
+      }
+      this.loading = false;
+    },
+
+    get sortedDeadlines() {
+      var order = {grace:0, urgent:1, emergency:2, near:3, watch:4, normal:5, expired:6, done:7, none:8};
+      return this.deadlines.slice().sort(function(a,b) {
+        return (order[a.level] != null ? order[a.level] : 9) - (order[b.level] != null ? order[b.level] : 9);
+      });
+    },
+
+    toneColor(tone) {
+      return {red:'#dc2626', darkorange:'#ea580c', orange:'#f59e0b', gold:'#d97706', green:'#16a34a', gray:'#9ca3af'}[tone] || '#6b7280';
+    },
+
+    toneBg(tone) {
+      return {red:'#fee2e2', darkorange:'#ffedd5', orange:'#fef3c7', gold:'#fef3c7', green:'#dcfce7', gray:'#f3f4f6'}[tone] || '#f3f4f6';
+    },
+
+    daysText(dl) {
+      if (dl === null || dl === undefined) return '';
+      if (dl < 0) return '（已过期 '+Math.abs(dl)+' 天）';
+      if (dl === 0) return '（今天到期）';
+      return '（剩 '+dl+' 天）';
+    },
+
+    async setDeadline(id, status) {
+      var r = await fetch('/trademark/api/deadline/'+id+'/status', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status:status})
+      });
+      if (r.ok) this.load();
+    },
+
+    async addFollowup() {
+      if (!this.followForm.content.trim()) return;
+      var r = await fetch('/trademark/api/customer/'+this.customerId+'/followup', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(this.followForm)
+      });
+      if (r.ok) { this.followForm.content=''; this.load(); }
+    }
+  };
+}
+</script>
+</body>
+</html>

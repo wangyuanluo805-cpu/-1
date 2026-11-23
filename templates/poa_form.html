@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商标代理委托书 · 天盛知合</title>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
+<style>
+body { color: #1F2937; }
+.form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.form-hint { font-size: 0.7rem; color: #9ca3af; margin-top: 2px; }
+.required-star { color: #ef4444; }
+.poa-layout { display: grid; grid-template-columns: 1fr 320px; gap: 20px; }
+.poa-check-list { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; max-height: 520px; overflow-y: auto; }
+.poa-check-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.poa-check-item:hover { background: #eff6ff; }
+.poa-check-item.selected { background: #dbeafe; }
+.poa-check-item input[type=checkbox] { accent-color: #2563eb; width: 16px; height: 16px; }
+@media (max-width: 768px) { .poa-layout { grid-template-columns: 1fr; } }
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="poaForm()">
+{% if not embed %}
+<nav class="navbar">
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标代理委托书</a></div>
+  <div class="navbar-links">
+    <a href="/trademark/">案件列表</a>
+    <a href="/trademark/classify">商品分类表</a>
+    <a href="/trademark/logout">退出</a>
+  </div>
+</nav>
+{% endif %}
+
+<div class="{% if not embed %}page-center{% endif %}">
+<div class="w-full" style="max-width:1000px">
+  {% if not embed %}<div class="mb-3"><a href="/trademark/" class="btn btn-outline btn-sm">← 返回工作台</a></div>{% endif %}
+  <div x-show="saved" class="mb-4 px-4 py-2 rounded text-sm font-medium" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" x-text="saved"></div>
+
+  <div class="mobile-form-tip">该表单字段较多，建议在电脑上填写；手机上可查看与保存草稿</div>
+
+  <div class="poa-layout">
+    <!-- 左侧：委托人信息 -->
+    <div>
+      <div class="card mb-4">
+        <div class="card-header">委托人信息</div>
+        <div class="p-6 grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="form-label">委托人名称 <span class="required-star">*</span></label>
+            <input type="text" x-model="form.applicant_name" class="form-input" required placeholder="营业执照全称或个人姓名">
+          </div>
+          <div>
+            <label class="form-label">委托人类型 <span class="required-star">*</span></label>
+            <select x-model="form.applicant_type" class="form-input">
+              <option value="法人组织">法人组织</option>
+              <option value="自然人">自然人</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">代理机构 <span class="required-star">*</span></label>
+            <select x-model="form.agent_org" class="form-input">
+              <option value="">请选择</option>
+              <option value="吉林省博元天盛知识产权服务有限公司">吉林省博元天盛知识产权服务有限公司</option>
+              <option value="吉林省智享卓凡知识产权服务有限公司">吉林省智享卓凡知识产权服务有限公司</option>
+              <option value="自行办理">自行办理</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">商标名称 <span class="required-star">*</span></label>
+            <input type="text" x-model="form.trademark_name" class="form-input" placeholder="代理的商标名称">
+          </div>
+          <div>
+            <label class="form-label">代理联系人</label>
+            <select x-model="form.agent_contact" @change="onAgentContactChange()" class="form-input">
+              <option value="">请选择</option>
+              <option value="罗望元">罗望元</option>
+              <option value="秦博">秦博</option>
+            </select>
+          </div>
+          <div class="col-span-2">
+            <label class="form-label">委托人地址</label>
+            <input type="text" x-model="form.applicant_address" class="form-input" placeholder="营业执照上的注册地址">
+            <p class="form-hint">法人填营业执照「住所」；自然人填身份证住址或通讯地址，须冠省/市/区</p>
+          </div>
+          <div>
+            <label class="form-label">联系人</label>
+            <input type="text" x-model="form.contact_person" class="form-input">
+          </div>
+          <div>
+            <label class="form-label">联系电话</label>
+            <input type="text" x-model="form.contact_phone" class="form-input">
+          </div>
+          <div>
+            <label class="form-label">邮政编码</label>
+            <input type="text" x-model="form.contact_zip" class="form-input" maxlength="6" inputmode="numeric" placeholder="6位数字，如130000">
+            <p class="form-hint">填写委托人地址对应的6位邮编</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-3 form-submit-bar">
+        <button type="button" @click="generate()" :disabled="generating || !form.applicant_name" class="btn btn-primary">
+          <span x-show="!generating">生成并下载委托书 (.docx)</span>
+          <span x-show="generating">生成中...</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 右侧：委托事项打勾 -->
+    <div>
+      <div class="card">
+        <div class="card-header">委托事项（可多选）</div>
+        <div class="poa-check-list">
+          <template x-for="item in checkItems" :key="item">
+            <label class="poa-check-item" :class="{selected: checked.includes(item)}">
+              <input type="checkbox" :value="item" x-model="checked">
+              <span x-text="'□ ' + item" :style="checked.includes(item)?'font-weight:600;color:#1e40af':''"></span>
+            </label>
+          </template>
+        </div>
+        <div class="p-3 text-xs text-gray-400 border-t text-right">
+          已选 <span x-text="checked.length" class="font-bold text-blue-600">0</span> 项委托事项
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+function poaForm() {
+  return {
+    generating: false, saved: '',
+    form: {
+      applicant_name: '', applicant_type: '法人组织', agent_org: '',
+      trademark_name: '', applicant_address: '', contact_person: '',
+      contact_phone: '', contact_zip: '130000', agent_contact: ''
+    },
+    checkItems: [
+      '商标注册申请','商标异议申请','商标异议答辩',
+      '更正商标申请/注册事项申请',
+      '变更商标申请人/注册人名义/地址','变更商标代理人/文件接收人申请',
+      '删减商品/服务项目申请','商标续展注册申请','转让/转移申请/注册商标申请',
+      '商标使用许可备案','变更许可人/被许可人名称备案',
+      '商标使用许可提前终止备案','商标专用权质权登记申请',
+      '商标注销申请','撤销连续三年不使用注册商标申请',
+      '撤销成为商品/服务通用名称注册商标申请','补发变更/转让/续展证明申请',
+      '补发商标注册证申请','出具商标注册证明申请','出具优先权证明文件申请',
+      '其他'
+    ],
+    checked: ['商标注册申请'],
+    onAgentContactChange() {
+      var map = {'罗望元':'18543125804','秦博':'15567078082'};
+      this.form.agent_phone = map[this.form.agent_contact] || '';
+      // Also auto-set agent_org if agent selected
+      if (this.form.agent_contact && !this.form.agent_org) {
+        this.form.agent_org = '吉林省博元天盛知识产权服务有限公司';
+      }
+    },
+    async generate() {
+      var self = this;
+      this.generating = true;
+      var payload = {...this.form, checked_items: this.checked};
+      var r = await fetch('/trademark/api/poa/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if (r.ok) {
+        var blob = await r.blob();
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        var name = self.form.applicant_name || '委托人';
+        a.download = name + '_委托书.docx';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        self.saved = '委托书已生成！';
+        setTimeout(function() { self.saved = ''; }, 2000);
+      } else {
+        var d = await r.json().catch(function() { return {error: '生成失败'}; });
+        self.saved = '生成失败: ' + (d.error || '');
+        setTimeout(function() { self.saved = ''; }, 3000);
+      }
+      this.generating = false;
+    }
+  };
+}
+</script>
+</body>
+</html>

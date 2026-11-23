@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>找不到这个页面 · 天盛知合</title>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f4f7fb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:24px 16px;}
+  .nf-card{width:100%;max-width:480px;background:#fff;border-radius:12px;box-shadow:0 8px 32px rgba(11,42,74,.10);overflow:hidden;text-align:center;}
+  .nf-brand{background:#0B2A4A;padding:28px 24px;}
+  .nf-logo{display:inline-flex;align-items:center;gap:10px;color:#fff;font-size:20px;font-weight:600;letter-spacing:.5px;}
+  .nf-logo img{width:32px;height:32px;display:block;}
+  .nf-logo .gold{color:#F59E0B;}
+  .nf-body{padding:32px 28px 36px;}
+  .nf-code{font-size:13px;letter-spacing:2px;color:#9ca3af;margin-bottom:8px;}
+  .nf-title{font-size:22px;font-weight:700;color:#0B2A4A;margin:0 0 12px;}
+  .nf-desc{font-size:14px;color:#6b7280;line-height:1.7;margin:0 0 24px;}
+  .nf-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+  .nf-btn{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 22px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid transparent;font-family:inherit;}
+  .nf-btn-primary{background:#0B2A4A;color:#fff;}
+  .nf-btn-primary:hover{background:#081f38;}
+  .nf-btn-ghost{background:#fff;border-color:#d8dee9;color:#374151;}
+  .nf-btn-ghost:hover{background:#f3f4f6;}
+  .nf-footer{font-size:12px;color:#9ca3af;margin-top:20px;}
+</style>
+</head>
+<body>
+  <div class="nf-card">
+    <div class="nf-brand">
+      <span class="nf-logo"><img src="/trademark/static/img/logo-compact-white.png" alt="天盛知合"><span class="gold">天盛知合</span></span>
+    </div>
+    <div class="nf-body">
+      <div class="nf-code">404</div>
+      <h1 class="nf-title">找不到这个页面</h1>
+      <p class="nf-desc">地址可能已变更，或者输入有误。</p>
+      <div class="nf-actions">
+        <a class="nf-btn nf-btn-primary" href="{{ home_url }}">回首页</a>
+        <button type="button" class="nf-btn nf-btn-ghost" onclick="if (history.length > 1) { history.back(); } else { location.href = '{{ home_url }}'; }">返回上一页</button>
+      </div>
+    </div>
+  </div>
+  <div class="nf-footer">© 2026 天盛知合咨询集团</div>
+</body>
+</html>
