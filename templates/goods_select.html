@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>选择商品 — {{ case.case_no }}</title>
+<title>选择商品 · 天盛知合</title>
+<script src="/trademark/static/js/categories.js"></script>
 <script src="/trademark/static/js/alpine.min.js?v=2" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css?v=4">
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
 <style>
 .search-hero { padding: 12px 16px; }
 .search-input-lg { width: 100%; padding: 10px 16px; font-size: 1rem; border: 2px solid #d1d5db; border-radius: 8px; transition: all 0.2s; }
@@ -41,9 +43,26 @@
 
 .empty-state { padding: 60px 20px; text-align: center; color: #9ca3af; }
 .empty-state p { margin-bottom: 16px; font-size: 0.95rem; }
+.sort-btn { padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; cursor: pointer; border: 1px solid #d1d5db; background: #fff; color: #6b7280; transition: all 0.15s; white-space: nowrap; }
+.sort-btn:hover { border-color: var(--blue); color: var(--blue); }
+.sort-btn.sort-active { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
+
+/* 移动端：左右双栏改上下堆叠，避免横向溢出，触控目标加大 */
+@media (max-width: 768px) {
+  .goods-layout { flex-direction: column !important; height: auto !important; min-height: calc(100vh - 56px); gap: 8px !important; padding: 8px !important; }
+  .goods-layout .flex-1 { max-height: 55vh; }
+  .goods-layout .w-80 { width: 100% !important; flex-shrink: 1 !important; max-height: 45vh; }
+  .goods-row { min-height: 42px; }
+  .goods-row input[type="checkbox"] { width: 20px; height: 20px; }
+  .search-hero .flex { flex-wrap: wrap; }
+  .smart-btn { width: 100%; padding: 12px 16px; }
+  .modal-box { width: 96%; max-width: 96%; }
+}
 </style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
 </head>
-<body class="bg-page" x-data="goodsPicker()" x-init="init(window.__caseId, window.__selectedCodes, window.__caseCats)">
+<body class="bg-page" x-data="goodsPicker()" x-init="initPicker(window.__caseId, window.__selectedCodes, window.__caseCats)">
 <script>window.__caseId = {{ case.id }}; window.__selectedCodes = {{ selected_codes|tojson }}; window.__caseCats = {{ case.categories|tojson }};</script>
 <nav class="navbar">
   <div class="navbar-brand">
@@ -51,12 +70,12 @@
     <span class="ml-3 text-sm" style="color:rgba(255,255,255,0.6)">{{ case.case_no }}</span>
   </div>
   <div class="navbar-links">
-    <a :href="'/trademark/case/'+caseId">编辑信息</a>
+    <a :href="'/trademark/case/'+caseId+'/edit?from=detail'">编辑信息</a>
     <a href="/trademark/">案件列表</a>
   </div>
 </nav>
 
-<div class="flex gap-4 px-4 py-4" style="height:calc(100vh - 56px);max-width:1400px;margin:0 auto;">
+<div class="flex gap-4 px-4 py-4 goods-layout" style="height:calc(100vh - 56px);max-width:1400px;margin:0 auto;">
 
   <!-- ===== 左侧：商品列表 ===== -->
   <div class="flex-1 flex flex-col card overflow-hidden">
@@ -137,14 +156,21 @@
   <div class="w-80 card flex flex-col overflow-hidden flex-shrink-0">
     <div class="card-header flex justify-between items-center">
       <span x-text="'已选商品'+(activeCategory?' · 第'+activeCategory+'类':' · 全部')"></span>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1">
+        <span class="text-xs text-gray-400">排序：</span>
+        <button @click="sortSelectedBy('category')" class="sort-btn" :class="sortKey==='category'?'sort-active':''">类别</button>
+        <button @click="sortSelectedBy('similar_group')" class="sort-btn" :class="sortKey==='similar_group'?'sort-active':''">类似群</button>
+        <button @click="sortSelectedBy('code')" class="sort-btn" :class="sortKey==='code'?'sort-active':''">编码</button>
+        <button @click="sortSelectedBy('name')" class="sort-btn" :class="sortKey==='name'?'sort-active':''">名称</button>
+      </div>
+    </div>
+    <div class="px-3 py-1 flex items-center gap-2">
         <button @click="clearActive()" class="text-xs text-red hover:underline" style="background:none;border:none;cursor:pointer" x-show="selectedCount>0">
           <span x-text="activeCategory?'清空本类':'清空全部'"></span>
         </button>
         <span :class="selectedCount>10?'text-red font-bold':'text-gray-500'" x-text="selectedCount+' 项'"></span>
         <span class="text-gray-400 text-xs" x-show="activeCategory && selectedTotalCount !== selectedCount" x-text="'/ '+selectedTotalCount+' 项'"></span>
       </div>
-    </div>
     <p x-show="selectedCount>10" class="px-4 py-1 text-xs text-red font-medium">超出10项将产生额外费用</p>
     <div class="flex-1 overflow-y-auto px-3 py-2" x-cloak>
       <template x-if="selectedList.length===0">
@@ -159,12 +185,16 @@
             <span class="non-std-badge" x-show="g.code && (g.code.startsWith('C') || g.code.startsWith('N'))">非规范</span>
             <span x-show="idx === selectedList.length - 1" class="text-gray-500 ml-1">(截止)</span>
           </span>
-          <button @click="toggle(g)" class="text-red hover:underline ml-2 flex-shrink-0" style="background:none;border:none;cursor:pointer;font-size:1rem">&times;</button>
+          <div class="flex items-center gap-0.5 ml-1 flex-shrink-0">
+            <button @click="moveUp(idx)" :disabled="idx===0" :style="{opacity: idx===0?'0.3':'1', cursor: idx===0?'default':'pointer'}" style="background:none;border:none;font-size:0.85rem;padding:0 2px;line-height:1" title="上移">&uarr;</button>
+            <button @click="moveDown(idx)" :disabled="idx===selectedList.length-1" :style="{opacity: idx===selectedList.length-1?'0.3':'1', cursor: idx===selectedList.length-1?'default':'pointer'}" style="background:none;border:none;font-size:0.85rem;padding:0 2px;line-height:1" title="下移">&darr;</button>
+            <button @click="toggle(g)" class="text-red" style="background:none;border:none;cursor:pointer;font-size:1.1rem;padding:0 2px;line-height:1" title="删除">&times;</button>
+          </div>
         </div>
       </template>
     </div>
     <div class="p-3 border-t space-y-2">
-      <a :href="'/trademark/case/'+caseId" class="btn btn-outline w-full">上一步：编辑案件信息</a>
+      <a :href="'/trademark/case/'+caseId+'/edit?from=detail'" class="btn btn-outline w-full">上一步：编辑案件信息</a>
       <button @click="saveItems()" class="btn btn-primary w-full" :disabled="saving">
         <span x-show="!saving">保存选择</span><span x-show="saving">保存中...</span>
       </button>
@@ -202,32 +232,25 @@
 <script>
 function goodsPicker() {
   return {
-    caseId: null, goods: [], search: '', activeCategory: '', selected: {}, page: 0, pageSize: 50, saving: false,
+    caseId: null, goods: [], search: '', activeCategory: '', selected: {}, orderedCodes: [], page: 0, pageSize: 50, saving: false,
     smartLoading: false, similarHints: {}, caseCategories: [], groupNames: {},
-    showCategoryModal: false, modalCategories: [],
+    showCategoryModal: false, modalCategories: [], sortKey: 'custom',
 
-    categoryOptions: [
-      [1,'化学原料'],[2,'颜料油漆'],[3,'日化用品'],[4,'工业油脂'],[5,'药品'],[6,'金属材料'],
-      [7,'机械设备'],[8,'手工器械'],[9,'科学仪器'],[10,'医疗器械'],[11,'卫生洁具'],[12,'运载工具'],
-      [13,'军火烟火'],[14,'珠宝钟表'],[15,'乐器'],[16,'办公用品'],[17,'橡胶制品'],[18,'皮革皮具'],
-      [19,'建筑材料'],[20,'家具'],[21,'厨具日用'],[22,'绳网袋篷'],[23,'纺织纱线'],[24,'布料床单'],
-      [25,'服装鞋帽'],[26,'花边配饰'],[27,'地毯席垫'],[28,'玩具'],[29,'食品'],[30,'调味茶糖'],
-      [31,'农林生鲜'],[32,'饮料啤酒'],[33,'酒精饮料'],[34,'烟草'],[35,'广告销售'],[36,'金融保险'],
-      [37,'建筑修理'],[38,'通讯服务'],[39,'运输仓储'],[40,'材料加工'],[41,'教育娱乐'],[42,'科技服务'],
-      [43,'餐饮住宿'],[44,'医疗园艺'],[45,'法律']
-    ],
+    categoryOptions: window.TRADEMARK_CATEGORIES || [],
 
     getCatName(cat) {
       var o = this.categoryOptions.find(function(x){return x[0]==cat;});
       return o ? o[1] : '';
     },
 
+    normName(s) { return String(s || '').replace(/（/g, '(').replace(/）/g, ')'); },
+
     get filtered() {
       var g = this.goods;
-      var s = this.search.toLowerCase();
+      var s = this.normName((this.search || '').toLowerCase());
       if (s) g = g.filter(function(x){
-        return x.name.toLowerCase().includes(s) || x.code.includes(s) || String(x.category).includes(s) || x.similar_group.includes(s);
-      });
+        return this.normName(x.name.toLowerCase()).includes(s) || x.code.includes(s) || String(x.category).includes(s) || x.similar_group.includes(s);
+      }.bind(this));
       if (this.activeCategory) g = g.filter(function(x){return String(x.category) === this.activeCategory;}.bind(this));
       return g;
     },
@@ -235,26 +258,78 @@ function goodsPicker() {
     get paged() { return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize); },
     get selectedList() {
       var self = this;
-      var list = Object.entries(this.selected).filter(function(e){return e[1];}).map(function(e){return self.goods.find(function(g){return g.code===e[0];});}).filter(Boolean);
+      var list = this.orderedCodes.map(function(code){return self.goods.find(function(g){return g.code===code;});}).filter(Boolean);
       if (this.activeCategory) list = list.filter(function(g){return String(g.category) === self.activeCategory;});
       return list;
     },
     get selectedCount() { return this.selectedList.length; },
-    get selectedTotalCount() { return Object.keys(this.selected).length; },
+    get selectedTotalCount() { return this.orderedCodes.length; },
 
-    init(caseId, selectedCodes, caseCats) {
+    initPicker(caseId, selectedCodes, caseCats) {
       this.caseId = caseId;
       this.caseCategories = caseCats;
-      var self = this;
       this._loadedCats = {};
+      var self = this;
       selectedCodes.forEach(function(c){self.selected[c]=true;});
+      this.orderedCodes = selectedCodes.slice();
+      this.sortSelected();
       fetch('/trademark/api/group-names').then(function(r){return r.json();}).then(function(d){
         self.groupNames = d;
       });
-      // 按类别懒加载
       if (caseCats.length > 0) {
         caseCats.forEach(function(cat) { self._ensureCat(cat); });
       }
+    },
+
+    isNonStd(code) {
+      return code && (code.startsWith('C') || code.startsWith('N'));
+    },
+
+    sortSelected() {
+      var self = this;
+      this.orderedCodes.sort(function(a, b) {
+        var aNon = self.isNonStd(a), bNon = self.isNonStd(b);
+        if (aNon !== bNon) return aNon ? 1 : -1;
+        return a.localeCompare(b);
+      });
+    },
+    sortSelectedBy(key) {
+      this.sortKey = key;
+      var self = this;
+      var byCode = function(a, b) {
+        var aNon = self.isNonStd(a), bNon = self.isNonStd(b);
+        if (aNon !== bNon) return aNon ? 1 : -1;
+        return a.localeCompare(b);
+      };
+      var sortFns = {
+        category: function(a, b) {
+          var ga = self.goods.find(function(g){return g.code===a;});
+          var gb = self.goods.find(function(g){return g.code===b;});
+          var ca = ga ? parseInt(ga.category)||999 : 999;
+          var cb = gb ? parseInt(gb.category)||999 : 999;
+          if (ca !== cb) return ca - cb;
+          return byCode(a, b);
+        },
+        similar_group: function(a, b) {
+          var ga = self.goods.find(function(g){return g.code===a;});
+          var gb = self.goods.find(function(g){return g.code===b;});
+          var sa = ga ? ga.similar_group : '';
+          var sb = gb ? gb.similar_group : '';
+          if (sa !== sb) return sa.localeCompare(sb);
+          return byCode(a, b);
+        },
+        code: function(a, b) { return byCode(a, b); },
+        name: function(a, b) {
+          var ga = self.goods.find(function(g){return g.code===a;});
+          var gb = self.goods.find(function(g){return g.code===b;});
+          var na = ga ? ga.name : '';
+          var nb = gb ? gb.name : '';
+          return na.localeCompare(nb, 'zh');
+        },
+        custom: function() { return 0; }
+      };
+      if (sortFns[key]) this.orderedCodes.sort(sortFns[key]);
+      this.orderedCodes = this.orderedCodes.slice();
     },
     _ensureCat(cat) {
       if (this._loadedCats[cat]) return;
@@ -266,18 +341,49 @@ function goodsPicker() {
     },
 
     toggle(g) {
-      if (this.selected[g.code]) delete this.selected[g.code];
-      else this.selected[g.code] = true;
+      if (this.selected[g.code]) {
+        delete this.selected[g.code];
+        var idx = this.orderedCodes.indexOf(g.code);
+        if (idx >= 0) this.orderedCodes.splice(idx, 1);
+      } else {
+        this.selected[g.code] = true;
+        if (this.orderedCodes.indexOf(g.code) < 0) {
+          this.orderedCodes.push(g.code);
+          this.sortSelected();
+        }
+      }
       this.selected = {...this.selected};
+    },
+
+    moveUp(idx) {
+      if (idx <= 0) return;
+      var tmp = this.orderedCodes[idx];
+      this.orderedCodes[idx] = this.orderedCodes[idx - 1];
+      this.orderedCodes[idx - 1] = tmp;
+      this.orderedCodes = this.orderedCodes.slice();
+    },
+
+    moveDown(idx) {
+      if (idx >= this.orderedCodes.length - 1) return;
+      var tmp = this.orderedCodes[idx];
+      this.orderedCodes[idx] = this.orderedCodes[idx + 1];
+      this.orderedCodes[idx + 1] = tmp;
+      this.orderedCodes = this.orderedCodes.slice();
     },
 
     clearActive() {
       var self = this;
       if (this.activeCategory) {
-        this.selectedList.forEach(function(g){delete self.selected[g.code];});
+        this.selectedList.forEach(function(g){
+          delete self.selected[g.code];
+          var idx = self.orderedCodes.indexOf(g.code);
+          if (idx >= 0) self.orderedCodes.splice(idx, 1);
+        });
       } else {
-        if (confirm('确定清空全部类别已选的所有商品吗？')) this.selected = {};
-        else return;
+        if (confirm('确定清空全部类别已选的所有商品吗？')) {
+          this.selected = {};
+          this.orderedCodes = [];
+        } else return;
       }
       this.selected = {...this.selected};
     },
@@ -320,7 +426,11 @@ function goodsPicker() {
 
       // 清理该类别已选商品
       var self = this;
-      removedItems.forEach(function(g){delete self.selected[g.code];});
+      removedItems.forEach(function(g){
+        delete self.selected[g.code];
+        var idx = self.orderedCodes.indexOf(g.code);
+        if (idx >= 0) self.orderedCodes.splice(idx, 1);
+      });
       this.selected = {...this.selected};
 
       // 更新类别
@@ -351,7 +461,11 @@ function goodsPicker() {
           var confirmed = confirm('系统推荐了 ' + d.items.length + ' 项商品（第' + this.activeCategory + '类），是否勾选？\n\n' + d.items.map(function(x){return x.similar_group + ' ' + x.name;}).join('\n'));
           if (confirmed) {
             var self = this;
-            d.items.forEach(function(x){self.selected[x.code] = true;});
+            d.items.forEach(function(x){
+              self.selected[x.code] = true;
+              if (self.orderedCodes.indexOf(x.code) < 0) self.orderedCodes.push(x.code);
+            });
+            this.sortSelected();
             this.selected = {...this.selected};
             this.search = '';
           }
@@ -362,17 +476,13 @@ function goodsPicker() {
 
     async saveItems() {
       this.saving = true;
-      var self = this;
-      var allSelected = Object.entries(this.selected).filter(function(e){return e[1];}).map(function(e){
-        return self.goods.find(function(g){return g.code===e[0];});
-      }).filter(Boolean);
       await fetch('/trademark/api/case/' + this.caseId + '/items', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({items: allSelected})
+        body: JSON.stringify({codes: this.orderedCodes.slice()})
       });
       this.saving = false;
-      alert('已保存 ' + allSelected.length + ' 项商品');
+      alert('已保存 ' + this.orderedCodes.length + ' 项商品');
     }
   };
 }

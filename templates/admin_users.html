@@ -3,9 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>用户管理 — 商标上报</title>
+<title>用户管理 · 天盛知合</title>
 <script src="/trademark/static/js/alpine.min.js" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css?v=3">
+<script src="/trademark/static/js/timelocal.js?v=1"></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
+<link rel="stylesheet" href="/trademark/static/css/ui.css?v=18">
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
 </head>
 <body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="userAdmin()" x-init="loadUsers()">
 {% if not embed %}
@@ -13,7 +18,7 @@
   <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
   <div class="navbar-links">
     <a href="/trademark/">案件列表</a>
-    <a href="/trademark/case/new">+ 新建案件</a>
+    <a href="/trademark/classify">+ 新建案件</a>
     <a href="/trademark/logout">退出</a>
   </div>
 </nav>
@@ -22,6 +27,7 @@
 <div class="{% if not embed %}page-center{% endif %}">
 <div class="w-full{% if not embed %} max-w-3xl{% endif %}">
 
+  {% if not embed %}<div class="mb-3"><a href="/trademark/" class="btn btn-outline btn-sm">← 返回工作台</a></div>{% endif %}
   <!-- 新建客户 -->
   <div class="card mb-4">
     <div class="card-header">新建客户账号</div>
@@ -48,7 +54,7 @@
   <!-- 用户列表 -->
   <div class="card">
     <div class="card-header">客户账号列表</div>
-    <table class="table" x-cloak>
+    <div class="users-table-wrap"><table class="table ops-table users-table" x-cloak>
       <thead>
         <tr>
           <th>用户名</th><th>手机号</th><th>案件数</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th>
@@ -65,16 +71,26 @@
             <td><a :href="'/trademark/?user='+u.id" style="color:var(--blue);font-weight:600" x-text="u.case_count||0"></a></td>
             <td><span :class="u.role==='admin'?'status-confirmed':'status-draft'" x-text="u.role==='admin'?'管理员':'客户'"></span></td>
             <td><span :style="u.disabled?'color:#ef4444':'color:#15803d'" x-text="u.disabled?'已禁用':'正常'"></span></td>
-            <td x-text="u.created_at||'-'"></td>
-            <td class="space-x-2">
-              <button x-show="u.role!=='admin'" @click="toggleUser(u.id)" class="link text-sm" style="background:none;border:none;cursor:pointer" x-text="u.disabled?'启用':'禁用'"></button>
-              <button x-show="u.role!=='admin'" @click="deleteUser(u.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
-              <span x-show="u.role==='admin'" class="text-gray-400 text-xs">—</span>
+            <td x-text="u.created_at ? tzShift(u.created_at) : '-'"></td>
+            <td class="ops-cell">
+              <div class="row-ops" @click.outside="usersMoreId=null">
+                <button x-show="u.role!=='admin'" type="button" class="ops-main"
+                        :title="u.disabled?'启用该账号':'禁用该账号'"
+                        @click.stop="toggleUser(u.id)" x-text="u.disabled?'启用':'禁用'"></button>
+                <button x-show="u.role!=='admin'" type="button" class="ops-more" title="更多操作"
+                        :aria-expanded="usersMoreId===u.id?'true':'false'"
+                        @click.stop="toggleUserMore(u.id, $event)">⋯</button>
+                <div class="ops-menu" x-show="usersMoreId===u.id" x-cloak @click="usersMoreId=null">
+                  <button type="button" @click="toggleUser(u.id)" x-text="u.disabled?'启用账号':'禁用账号'"></button>
+                  <button type="button" class="danger" @click="deleteUser(u.id)">删除账号</button>
+                </div>
+                <span x-show="u.role==='admin'" class="text-gray-400 text-xs">—</span>
+              </div>
             </td>
           </tr>
         </template>
       </tbody>
-    </table>
+    </table></div>
   </div>
 </div>
 </div>
@@ -82,7 +98,27 @@
 <script>
 function userAdmin() {
   return {
-    users: [], newPhone: '', newPassword: '', loading: false, msg: '', msgType: 'ok',
+    users: [], newPhone: '', newPassword: '', loading: false, msg: '', msgType: 'ok', usersMoreId: null,
+    toggleUserMore(id, ev) {
+      ev.stopPropagation();
+      if (this.usersMoreId === id) { this.usersMoreId = null; return; }
+      var btn = ev.currentTarget;
+      var wrap = btn.closest('.row-ops');
+      var menu = wrap ? wrap.querySelector('.ops-menu') : null;
+      this.usersMoreId = id;
+      if (menu) {
+        var r = btn.getBoundingClientRect();
+        var w = menu.offsetWidth || 168;
+        var h = menu.offsetHeight || 96;
+        var gap = 4;
+        var top = r.bottom + gap;
+        if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - gap - h);
+        var left = Math.min(r.right - w, window.innerWidth - w - 8);
+        left = Math.max(8, left);
+        menu.style.top = top + 'px';
+        menu.style.left = left + 'px';
+      }
+    },
     async loadUsers() {
       var r = await fetch('/trademark/api/admin/users');
       if (r.ok) this.users = await r.json();

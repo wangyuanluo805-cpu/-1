@@ -4,3 +4,8 @@ __pycache__/
 uploads/*
 *.db
 *.bak.*
+.bak*/
+.predeploy/
+legacy_tests/__pycache__/
+*.enc
+*.log

@@ -5,11 +5,111 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>商标上报工具 · 天盛知合</title>
 <script src="/trademark/static/js/alpine.min.js" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css?v=3">
+<script src="/trademark/static/js/timelocal.js?v=1"></script>
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
+<link rel="stylesheet" href="/trademark/static/css/ui.css?v=18">
+<style>
+  .case-no,.search-result-no,.text-blue-600{color:#334155;}
+  .link{color:#2563EB;}
+  .link:hover{color:#1D4ED8;}
+  .dash-type-fill{background:#64748B;}
+  .tag-new,.tag-pending{background:#DBEAFE;color:#1E40AF;}
+  .group-header-unfiled{background:#F1F5F9;border-left-color:#64748B;}
+  .group-header-unfiled:hover{background:#E2E8F0;}
+  .form-input:focus{border-color:#2563EB;box-shadow:0 0 0 3px rgba(37,99,235,.15);}
+  .customer-name{flex:1 1 100%;white-space:normal;word-break:break-word;overflow:visible;text-overflow:clip;line-height:1.4;}
+  .customer-no{flex:1 1 100%;font-size:0.72rem;color:#4B5563;line-height:1.4;letter-spacing:0.02em;font-variant-numeric:tabular-nums;}
+  /* 续展面板：操作分组 + 图例 + 空状态 */
+  .monitor-head-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;}
+  .monitor-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
+  .icon-btn{width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d8dee9;border-radius:6px;background:#fff;color:#4B5563;cursor:pointer;font-size:16px;line-height:1;}
+  .icon-btn:hover{background:#f3f4f6;color:#334155;}
+  .batch-wrap{position:relative;display:inline-flex;}
+  .batch-trigger{display:inline-flex;align-items:center;gap:4px;}
+  .batch-trigger:disabled{color:#4B5563;border-color:#e5e7eb;background:#f9fafb;opacity:1;}
+  .batch-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:260;min-width:180px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 10px 30px rgba(11,42,74,.14);padding:6px;}
+  .batch-menu button{display:block;width:100%;text-align:left;padding:8px 12px;border:none;background:none;border-radius:6px;font-size:13px;color:#374151;cursor:pointer;white-space:nowrap;}
+  .batch-menu button:hover:not(:disabled){background:#f3f4f6;}
+  .batch-menu button:disabled{color:#c1c7d0;cursor:not-allowed;}
+  .batch-menu .danger{color:#B91C1C;}
+  .batch-menu .danger:hover:not(:disabled){background:#fef2f2;}
+  .batch-menu .divider{height:1px;background:#f3f4f6;margin:4px 0;}
+  .monitor-legend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:#4B5563;}
+  .monitor-legend .lg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+  .monitor-legend .lg-desc{color:#4B5563;}
+  .group-stats .mg-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:middle;}
+  .empty-state{text-align:center;padding:44px 16px;}
+  .empty-state .es-title{font-size:1rem;font-weight:600;color:#374151;margin-bottom:6px;}
+  .empty-state .es-desc{font-size:0.85rem;color:#4B5563;line-height:1.6;margin-bottom:16px;}
+  /* 案件列表：状态徽章 / 筛选 / 排序 / 分页 */
+  .case-st{display:inline-block;font-size:12px;font-weight:600;color:#fff;padding:2px 9px;border-radius:999px;line-height:1.6;white-space:nowrap;}
+  .st-gray{background:#64748B;}
+  .st-blue{background:#2563EB;}
+  .st-gold{background:#B45309;}
+  .st-green{background:#047857;}
+  .case-toolbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #eef1f5;flex-wrap:wrap;}
+  .case-toolbar label{font-size:12px;color:#4B5563;white-space:nowrap;}
+  .case-toolbar select{padding:6px 10px;border:1px solid #d8dee9;border-radius:6px;font-size:13px;color:#374151;background:#fff;outline:none;}
+  .case-toolbar select:focus{border-color:#1E6FFF;box-shadow:0 0 0 3px rgba(30,111,255,.15);}
+  .th-sort{cursor:pointer;user-select:none;white-space:nowrap;}
+  .th-sort:hover{color:#334155;}
+  .sort-arrow{margin-left:3px;font-size:10px;color:#334155;}
+  .case-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid #eef1f5;flex-wrap:nowrap;}
+  .case-pager .pg-info{font-size:12px;color:#4B5563;white-space:nowrap;}
+  .case-pager .pg-btns{display:flex;gap:8px;flex-shrink:0;}
+  .case-pager button{padding:5px 14px;font-size:12px;border:1px solid #d8dee9;background:#fff;color:#374151;border-radius:6px;cursor:pointer;white-space:nowrap;}
+  .case-pager button:hover:not(:disabled){border-color:#94A3B8;color:#334155;}
+  .case-pager button:disabled{color:#c1c7d0;border-color:#e5e7eb;background:#f9fafb;cursor:not-allowed;}
+  /* 56C1 侧栏订单未接单徽标 */
+  .wb-nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:auto;border-radius:999px;background:#B91C1C;color:#fff;font-size:11px;font-weight:700;line-height:1;flex-shrink:0;}
+  @media (max-width:768px){
+    .monitor-head-right{width:100%;align-items:stretch;}
+    .monitor-actions{width:100%;justify-content:flex-end;}
+    .monitor-actions .btn{width:auto;}
+    .monitor-group-header{flex-wrap:wrap;}
+    .group-stats{flex-basis:100%;justify-content:flex-end;}
+  }
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
 </head>
-<body class="bg-page min-h-screen" x-data="workbench()" x-init="init()">
+<body class="bg-page min-h-screen" x-data="workbench()" x-init="init()"
+      @keydown.escape.window="custMoreId=null;feeMoreId=null;auditMoreId=null;monitorMoreId=null;caseMoreId=null">
 <nav class="navbar no-print">
-  <div class="navbar-brand"><span class="gold">天盛知合</span> · 商标上报工具</div>
+  <button class="wb-hamburger" @click="drawerOpen=!drawerOpen" aria-label="打开菜单"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+  <div class="navbar-brand"><a href="/trademark/" class="brand-link"><span class="gold">天盛知合</span> · 商标上报工具</a></div>
+  <div class="navbar-search" x-data="{searchQ:'',searchResults:[],searchOpen:false}" @click.outside="searchOpen=false">
+    <input type="text" x-model="searchQ" class="navbar-search-input" placeholder="搜索案件/商标/注册号..."
+           @input="globalSearch()" @focus="searchOpen=searchResults.length>0"
+           @keydown.escape="searchOpen=false">
+    <div class="navbar-search-dropdown" x-show="searchOpen && (searchResults.cases?.length || searchResults.monitors?.length)" x-cloak>
+      <template x-if="searchResults.cases?.length">
+        <div class="search-group">
+          <div class="search-group-title">案件</div>
+          <template x-for="c in searchResults.cases" :key="'c'+c.id">
+            <a :href="'/trademark/case/'+c.id" class="search-result-item" @click="searchOpen=false">
+              <span class="search-result-no" x-text="c.case_no"></span>
+              <span x-text="maskApplicant(c)||c.trademark_name||'-'"></span>
+              <span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']" style="margin-left:auto"></span>
+            </a>
+          </template>
+        </div>
+      </template>
+      <template x-if="searchResults.monitors?.length">
+        <div class="search-group">
+          <div class="search-group-title">续展监控</div>
+          <template x-for="m in searchResults.monitors" :key="'m'+m.id">
+            <a href="#" class="search-result-item" @click.prevent="searchOpen=false; switchView('alerts'); monitorSearch=m.registration_no||m.trademark_name">
+              <span class="search-result-no" x-text="m.registration_no"></span>
+              <span x-text="m.trademark_name||'-'"></span>
+              <span style="color:#4B5563;margin-left:auto;font-size:0.75rem" x-text="m.applicant_name||''"></span>
+            </a>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
   <div class="navbar-links">
     <a href="/trademark/logout">退出</a>
   </div>
@@ -17,100 +117,648 @@
 
 <div class="wb-layout">
   <!-- 左侧导航 -->
-  <aside class="wb-sidebar">
-    <div class="wb-nav-title">工作台</div>
+  <aside class="wb-sidebar" :class="drawerOpen ? 'wb-sidebar-open' : ''">
+    <div class="wb-brand">
+      <a href="/trademark/" class="wb-brand-link"><img src="/trademark/static/img/logo-compact-white.png" alt="天盛知合" class="wb-brand-logo">
+      <span class="wb-brand-text">天盛知合</span></a>
+    </div>
+    <div class="wb-nav-title">客户</div>
+    <button class="wb-nav-item" :class="activeView==='dashboard'?'active':''" @click="switchView('dashboard')">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span> 工作台首页
+    </button>
+    <button class="wb-nav-item" :class="activeView==='customers'?'active':''" @click="switchView('customers')">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> 客户总览
+    </button>
+
+    <div class="wb-nav-title">业务办理</div>
+    <button class="wb-nav-item" :class="activeView==='orders'?'active':''" @click="switchView('orders')">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span> 订单
+      <span class="wb-nav-badge" x-show="pendingOrders > 0" x-cloak x-text="pendingOrders"></span>
+    </button>
     <button class="wb-nav-item" :class="activeView==='list'?'active':''" @click="switchView('list')">
-      <span class="wb-nav-icon">📋</span> 全部案件
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span> 全部案件
     </button>
     <button class="wb-nav-item" :class="activeView==='newCase'?'active':''" @click="switchView('newCase')">
-      <span class="wb-nav-icon">➕</span> 新建申请
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span> 新建申请
     </button>
     <button class="wb-nav-item" :class="activeView==='renewal'?'active':''" @click="switchView('renewal')">
-      <span class="wb-nav-icon">🔄</span> 商标续展
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span> 商标续展
+    </button>
+    <button class="wb-nav-item" :class="activeView==='changeForm'?'active':''" @click="switchView('changeForm')">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span> 商标变更
+    </button>
+    <button class="wb-nav-item" :class="activeView==='transferForm'?'active':''" @click="switchView('transferForm')">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span> 商标转让
+    </button>
+    <button class="wb-nav-item" :class="activeView==='poaForm'?'active':''" @click="switchView('poaForm')">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></span> 委托书
     </button>
     <button class="wb-nav-item" :class="activeView==='classify'?'active':''" @click="switchView('classify')">
-      <span class="wb-nav-icon">📂</span> 商品分类表
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> 商品分类表
     </button>
     <button class="wb-nav-item" :class="activeView==='alerts'?'active':''" @click="switchView('alerts')">
-      <span class="wb-nav-icon">⏰</span> 续展提醒
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span> 续展提醒
+    </button>
+
+    <div class="wb-nav-title">管理</div>
+    <button class="wb-nav-item" :class="activeView==='fees'?'active':''" @click="switchView('fees')" x-show="isAdmin">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span> 费用台账
     </button>
     <button class="wb-nav-item" :class="activeView==='users'?'active':''" @click="switchView('users')" x-show="isAdmin">
-      <span class="wb-nav-icon">👤</span> 用户管理
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> 用户管理
+    </button>
+    <button class="wb-nav-item" :class="activeView==='audit'?'active':''" @click="switchView('audit')" x-show="isAdmin">
+      <span class="wb-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span> 操作日志
     </button>
   </aside>
 
   <!-- 右侧内容区 -->
-  <main class="wb-main">
+  <main class="wb-main" :class="isEmbedView ? 'wb-embed-flex' : ''">
     <!-- 续展提醒卡片 -->
     <div class="wb-alert-cards" x-show="activeView!=='alerts'">
-      <div class="alert-card alert-yellow" x-show="alertData.renewal_period.length">
-        <span class="alert-icon">🟡</span>
-        <span>续展期内：<strong x-text="alertData.renewal_period.length"></strong> 件</span>
+      <div class="alert-card alert-yellow" id="badge-renewal" role="button" tabindex="0" aria-label="查看续展期内商标"
+           x-show="alertData.renewal_period.length"
+           @click="goAlerts('renewal')" @keydown.enter.prevent="goAlerts('renewal')" @keydown.space.prevent="goAlerts('renewal')">
+        <span class="alert-icon"><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#F59E0B"/></svg></span>
+        <span>续展期内：<strong class="count-up" x-text="alertData.renewal_period.length"></strong> 件</span>
+      </div>
+      <div class="alert-card alert-grace" id="badge-grace" role="button" tabindex="0" aria-label="查看宽展期商标"
+           x-show="alertData.grace.length"
+           @click="goAlerts('grace')" @keydown.enter.prevent="goAlerts('grace')" @keydown.space.prevent="goAlerts('grace')">
+        <span class="alert-icon"><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#F59E0B"/></svg></span>
+        <span>宽展期：<strong class="count-up" x-text="alertData.grace.length"></strong> 件（可续 · +宽展费）</span>
       </div>
       <div class="alert-card alert-red" x-show="alertData.expired.length">
-        <span class="alert-icon">🔴</span>
-        <span>已过期：<strong x-text="alertData.expired.length"></strong> 件</span>
+        <span class="alert-icon"><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#EF4444"/></svg></span>
+        <span>已失效：<strong class="count-up" x-text="alertData.expired.length"></strong> 件</span>
+      </div>
+    </div>
+
+    <!-- 视图：客户总览（主入口） -->
+    <div x-show="activeView==='customers'" x-cloak>
+      <div class="card mb-4">
+        <div class="card-header flex justify-between items-center" style="gap:0.75rem">
+          <span style="white-space:nowrap">客户总览 <span class="text-xs" style="color:#4B5563">（点击客户进入档案）</span></span>
+          <div class="customer-filter-row">
+            <input type="text" x-model="customerSearch" class="form-input cf-search" placeholder="搜索客户名称 / 信用代码 / 联系人 / 电话">
+            <select x-model="customerIndustry" class="form-input cf-select">
+              <option value="">全部行业</option>
+              <template x-for="ind in industryOptions" :key="ind"><option :value="ind" x-text="ind"></option></template>
+            </select>
+            <select x-model="customerType" class="form-input cf-select">
+              <option value="">全部类型</option>
+              <option value="企业">企业</option>
+              <option value="个人">个人</option>
+            </select>
+            <select x-model="customerStatus" class="form-input cf-select">
+              <option value="">全部状态</option>
+              <option value="has">有商标</option>
+              <option value="none">无商标</option>
+              <option value="urgent">临期</option>
+            </select>
+            <select x-model="customerSort" class="form-input cf-select">
+              <option value="recent">最近建档</option>
+              <option value="name">名称</option>
+              <option value="expiry">最早到期</option>
+              <option value="trademarks">商标数</option>
+            </select>
+            <span class="cf-toggle customer-view-toggle">
+              <button type="button" class="btn btn-sm" :class="customerView==='card' ? 'btn-primary' : 'btn-outline'" @click="customerView='card'">卡片</button>
+              <button type="button" class="btn btn-sm" :class="customerView==='table' ? 'btn-primary' : 'btn-outline'" @click="customerView='table'">表格</button>
+            </span>
+            <span class="cf-count" x-text="'共 '+customerList.length+' 家 / 筛选后 '+filteredCustomers.length+' 家'"></span>
+          </div>
+        </div>
+        <div class="p-4 flex" style="flex-wrap:wrap;gap:16px">
+          <div class="stat-box" :class="customerStats.total>0?'':'stat-zero'"><div class="stat-num" x-text="customerStats.total"></div><div class="stat-label">客户</div></div>
+          <div class="stat-box" :class="customerStats.trademarks>0?'':'stat-zero'"><div class="stat-num" x-text="customerStats.trademarks"></div><div class="stat-label">商标</div></div>
+          <div class="stat-box" :class="customerStats.urgent>0?'stat-alert':'stat-zero'"><div class="stat-num" x-text="customerStats.urgent"></div><div class="stat-label">临期商机</div></div>
+          <div class="stat-box" :class="customerStats.unpaid>0?'':'stat-zero'"><div class="stat-num"><span class="stat-cur">¥</span><span x-text="customerStats.unpaid.toLocaleString()"></span></div><div class="stat-label">应收未收</div></div>
+        </div>
+      </div>
+
+      <div x-show="customerView==='card'">
+      <div class="customer-grid">
+        <template x-for="c in filteredCustomers" :key="c.id">
+          <div class="customer-card" :class="(c.renewal_urgent_count||0)>0 ? 'customer-card-urgent' : ''" @click="openCustomer(c.id)">
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="customer-name" x-text="maskId(c.name)||'未命名客户'"></div>
+              <span class="customer-level" x-text="c.level" x-show="c.level && c.level!=='普通'"></span>
+            </div>
+            <div class="customer-no" x-show="c.customer_no" x-text="c.customer_no"></div>
+            <div class="customer-credit" x-text="creditDisplay(c)" x-show="c.credit_code || c.id_number"></div>
+            <div class="customer-meta" x-show="c.industry || c.contact_person || c.contact_phone || c.created_at">
+              <span x-show="c.industry" style="color:#334155;font-weight:600" x-text="c.industry"></span>
+              <span x-show="c.contact_person" x-text="'联系人 '+c.contact_person"></span>
+              <span x-show="c.contact_phone" x-text="c.contact_phone"></span>
+              <span x-show="c.created_at" style="margin-left:auto;color:#4B5563;font-size:0.72rem" x-text="'建档 '+tzDate(c.created_at)"></span>
+            </div>
+            <div class="customer-meta">
+              <span>商标 <strong x-text="c.trademark_count"></strong></span>
+              <span>案件 <strong x-text="c.case_count"></strong></span>
+            </div>
+            <div class="customer-foot" x-show="c.earliest_due_date">
+              <span style="color:#4B5563;font-size:0.75rem">最早到期</span>
+              <span class="font-medium" style="font-size:0.8rem" x-text="c.earliest_due_date"></span>
+              <span x-show="c.unpaid_amount>0" style="color:#B91C1C;font-size:0.75rem;margin-left:auto" x-text="'应收 ¥'+c.unpaid_amount.toLocaleString()"></span>
+            </div>
+          </div>
+        </template>
+      </div>
+      <div x-show="filteredCustomers.length===0" class="text-center text-gray-400 py-12">
+        <template x-if="customerList.length===0">
+          <div class="empty-state">
+            <div class="es-title">还没有客户</div>
+            <div class="es-desc">新建案件或导入商标后，客户会自动聚合到这里</div>
+            <button type="button" class="btn btn-primary btn-sm" @click="switchView('newCase')">+ 新建案件</button>
+          </div>
+        </template>
+        <template x-if="customerList.length>0">
+          <div>
+            <p style="font-size:1.1rem">没有符合条件的客户，试试放宽筛选</p>
+            <button type="button" class="btn btn-outline btn-sm" style="margin-top:12px" @click="clearCustomerFilters()">清空筛选</button>
+          </div>
+        </template>
+      </div>
+      </div>
+      <div x-show="customerView==='table'" x-cloak class="customer-table-view">
+        <div class="table-wrap"><table class="table ops-table cust-table">
+          <thead><tr><th>客户名</th><th>编号</th><th>统一信用代码</th><th>商标数</th><th>案件数</th><th>最早到期</th><th>操作</th></tr></thead>
+          <tbody>
+            <template x-for="c in filteredCustomers" :key="'ct'+c.id">
+              <tr @click="openCustomer(c.id)" style="cursor:pointer">
+                <td :title="maskId(c.name)||'未命名客户'"><span class="ellip" x-text="maskId(c.name)||'未命名客户'"></span></td>
+                <td :title="c.customer_no||'-'"><span class="ellip" x-text="c.customer_no||'-'"></span></td>
+                <td :title="creditDisplay(c)||'-'"><span class="ellip" x-text="creditDisplay(c)||'-'"></span></td>
+                <td x-text="c.trademark_count"></td>
+                <td x-text="c.case_count"></td>
+                <td x-text="c.earliest_due_date||'-'"></td>
+                <td class="ops-cell" @click.stop>
+                  <div class="row-ops" @click.outside="custMoreId=null">
+                    <button type="button" class="ops-main" title="打开客户档案" @click.stop="openCustomer(c.id)">档案</button>
+                    <button type="button" class="ops-more" title="更多操作"
+                            :aria-expanded="custMoreId===c.id?'true':'false'"
+                            @click.stop="toggleOps('cust', c.id, $event)">⋯</button>
+                    <div class="ops-menu" x-show="custMoreId===c.id" x-cloak @click="custMoreId=null">
+                      <button type="button" @click="openCustomer(c.id)">打开档案</button>
+                      <button type="button" @click="copyText(c.credit_code||c.id_number||'', '信用代码')">复制信用代码</button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- 视图 0：工作台首页仪表盘（A版企微看板） -->
+    <div x-show="activeView==='dashboard'" x-cloak x-data="{
+      dashFilter: null,
+      renewalList: [],
+      allCases: [],
+      earliestRenew: null,
+      expiring30: 0,
+      monthlyData: [],
+      mergeCase(c) {
+        const hit = (this.allCases||[]).find(x=>x.id===c.id);
+        return hit ? Object.assign({}, c, hit) : c;
+      },
+      filteredRecentCases() {
+        let list = (this.dashData.recent_cases||[]).map(c=>this.mergeCase(c));
+        if (this.dashFilter && this.dashFilter.type) list = list.filter(c=>c.case_type===this.dashFilter.type);
+        else if (this.dashFilter && this.dashFilter.status) list = list.filter(c=>c.status===this.dashFilter.status);
+        return list.slice(0,8);
+      },
+      clearDashFilter() { this.dashFilter = null; },
+      filterByType(type) { this.dashFilter = {type: type}; },
+      filterByStatus(status) { this.dashFilter = {status: status}; },
+      donutPath(pct, r=50, cx=60, cy=60) {
+        const angle = pct * 2 * Math.PI - Math.PI/2;
+        const x2 = cx + r * Math.cos(angle);
+        const y2 = cy + r * Math.sin(angle);
+        const large = pct > 0.5 ? 1 : 0;
+        return `M ${cx} ${cy - r} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${cx} ${cy} Z`;
+      },
+      donutSvg() {
+        const total = Math.max(1, this.dashData.total_cases || 0);
+        const colors = {新申请:'#06B6D4', 续展:'#8B5CF6', 变更:'#F59E0B', 转让:'#22C55E'};
+        return (this.dashData.type_distribution || []).map(p => {
+          const color = colors[p.type] || '#4B5563';
+          const d = this.donutPath((p.count || 0) / total);
+          return '<path fill=\'' + color + '\' d=\'' + d + '\' style=\'cursor:pointer\' data-t=\'' + p.type + '\'></path>';
+        }).join('');
+      },
+      onDonutClick(e) {
+        const t = e.target && e.target.getAttribute ? e.target.getAttribute('data-t') : null;
+        const map = {'新申请':'new', '续展':'renewal', '变更':'change', '转让':'transfer'};
+        if (t && map[t]) this.filterByType(map[t]);
+      },
+      fmtSubTotal() {
+        const m = this.dashData.month_new_cases != null ? this.dashData.month_new_cases : (this.dashData.month_cases || 0);
+        const l = this.dashData.last_month_new_cases;
+        return '本月 ' + m + ' · 上月 ' + (l == null ? '—' : l);
+      },
+      fmtSubWeek() {
+        const w = this.dashData.week_new_cases;
+        return '本周新增 ' + (w == null ? 0 : w) + ' 件';
+      },
+      fmtSubWeekDraft() {
+        const w = this.dashData.week_new_draft_cases;
+        return '本周新增 ' + (w == null ? 0 : w) + ' 件';
+      },
+      fmtSubWeekConfirmed() {
+        const w = this.dashData.week_new_confirmed_cases;
+        return '本周新增 ' + (w == null ? 0 : w) + ' 件';
+      },
+      fmtSubMonth() {
+        const m = this.dashData.month_new_cases != null ? this.dashData.month_new_cases : (this.dashData.month_cases || 0);
+        const l = this.dashData.last_month_new_cases;
+        if (l == null || l === 0) return '环比 新增';
+        const d = m - l;
+        if (d > 0) return '环比 +' + d;
+        if (d < 0) return '环比 ' + d;
+        return '环比 持平';
+      },
+      fmtSubRenew() {
+        return this.earliestRenew ? ('最早 ' + this.earliestRenew.expiry_date + ' · 剩 ' + this.earliestRenew.daysLeft + ' 天') : '暂无';
+      },
+      fmtSubGrace() {
+        const d = this.dashData.grace_oldest_days;
+        return d == null ? '无' : ('已过期 ' + d + ' 天');
+      },
+      async initDash() {
+        const rmRes = await fetch('/trademark/api/renewal-monitor?page_size=200');
+        const rmData = await rmRes.json();
+        this.renewalList = Array.isArray(rmData) ? rmData : (rmData.items || []);
+        const caseRes = await fetch('/trademark/api/cases?page_size=200');
+        const caseData = await caseRes.json();
+        this.allCases = Array.isArray(caseData) ? caseData : (caseData.cases || caseData.items || []);
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const canRenew = this.renewalList.filter(r => r.status === 'active' && r.expiry_date);
+        canRenew.forEach(r => { const d = new Date(r.expiry_date + 'T00:00:00'); r.daysLeft = Math.ceil((d - today) / 86400000); });
+        canRenew.sort((a, b) => a.daysLeft - b.daysLeft);
+        this.earliestRenew = canRenew.find(r => r.daysLeft >= 0 && r.daysLeft <= 365);
+        this.expiring30 = canRenew.filter(r => r.daysLeft >= 0 && r.daysLeft <= 30).length;
+        const months = [];
+        for (let i = 0; i < 12; i++) {
+          const d = new Date(today); d.setMonth(d.getMonth() + i);
+          const y = d.getFullYear(), m = d.getMonth();
+          const exp = this.renewalList.filter(r => {
+            if (!r.expiry_date) return false;
+            const ed = new Date(r.expiry_date + 'T00:00:00');
+            return ed.getFullYear() === y && ed.getMonth() === m && r.daysLeft >= 0;
+          }).length;
+          const grace = this.renewalList.filter(r => {
+            if (!r.expiry_date) return false;
+            const ed = new Date(r.expiry_date + 'T00:00:00');
+            return ed.getFullYear() === y && ed.getMonth() === m && r.daysLeft < 0 && r.daysLeft >= -183;
+          }).length;
+          months.push({exp, grace, month: m + 1});
+        }
+        this.monthlyData = months;
+      }
+    }" x-init="initDash()">
+      <!-- ① 6个核心指标卡 + 其余5个在下方统计条（共11个dash-stat全部保留可点） -->
+      <div class="ui-metric-grid">
+        <div class="ui-metric dash-stat" @click="goList(null,null)">
+          <div class="ui-metric-label">总案件</div>
+          <div class="ui-num" x-text="dashData.total_cases"></div>
+          <div class="ui-metric-sub" x-text="fmtSubTotal()"></div>
+        </div>
+        <div class="ui-metric dash-stat" @click="goList(null,'草稿')">
+          <div class="ui-metric-label">草稿</div>
+          <div class="ui-num" style="color:#64748B" x-text="dashData.draft_cases"></div>
+          <div class="ui-metric-sub" x-text="fmtSubWeekDraft()"></div>
+        </div>
+        <div class="ui-metric dash-stat" @click="goList(null,'已确认')">
+          <div class="ui-metric-label">已确认</div>
+          <div class="ui-num" style="color:#2563EB" x-text="dashData.confirmed_cases"></div>
+          <div class="ui-metric-sub" x-text="fmtSubWeekConfirmed()"></div>
+        </div>
+        <div class="ui-metric dash-stat" @click="goList(null,null)">
+          <div class="ui-metric-label">本月新增</div>
+          <div class="ui-num" style="color:#8A6A14" x-text="dashData.month_cases"></div>
+          <div class="ui-metric-sub" x-text="fmtSubMonth()"></div>
+        </div>
+        <div class="ui-metric dash-stat" @click="switchView('alerts'); monitorStatusFilter='renewal'">
+          <div class="ui-metric-label">可续展期</div>
+          <div class="ui-num" style="color:#B45309" x-text="dashData.renewal_expiring"></div>
+          <div class="ui-metric-sub" x-text="fmtSubRenew()"></div>
+        </div>
+        <div class="ui-metric dash-stat" @click="switchView('alerts'); monitorStatusFilter='grace'">
+          <div class="ui-metric-label">宽展期</div>
+          <div class="ui-num" style="color:#B45309" x-text="dashData.renewal_grace"></div>
+          <div class="ui-metric-sub" x-text="fmtSubGrace()"></div>
+        </div>
+      </div>
+      <!-- 剩余5个指标条（监控中/已失效/应收/已收/未收）全部可点 -->
+      <div class="ui-card ui-stat-bar" style="margin-bottom:14px;padding:12px 18px">
+        <div class="dash-stat" style="cursor:pointer;position:relative;white-space:nowrap" @click="switchView('alerts')"><span style="color:var(--ui-sub);font-size:12px">监控中：</span><b x-text="dashData.renewal_active"></b></div>
+        <div class="dash-stat" style="cursor:pointer;position:relative;white-space:nowrap" @click="switchView('alerts'); monitorStatusFilter='expired'"><span style="color:var(--ui-sub);font-size:12px">已失效：</span><b style="color:#B91C1C" x-text="dashData.renewal_expired"></b></div>
+        <div class="dash-stat" style="cursor:pointer;position:relative;white-space:nowrap" @click="switchView('fees')" x-show="isAdmin"><span style="color:var(--ui-sub);font-size:12px">应收：</span><b style="color:#334155" x-text="'¥'+(dashData.total_fees||0).toLocaleString()"></b></div>
+        <div class="dash-stat" style="cursor:pointer;position:relative;white-space:nowrap" @click="switchView('fees')" x-show="isAdmin"><span style="color:var(--ui-sub);font-size:12px">已收：</span><b style="color:#047857" x-text="'¥'+(dashData.total_paid||0).toLocaleString()"></b></div>
+        <div class="dash-stat" style="cursor:pointer;position:relative;white-space:nowrap" @click="switchView('fees')" x-show="isAdmin"><span style="color:var(--ui-sub);font-size:12px">未收：</span><b :style="(dashData.unpaid||0)>0?'color:#B91C1C':'color:#4B5563'" x-text="'¥'+(dashData.unpaid||0).toLocaleString()"></b></div>
+      </div>
+
+      <div class="ui-grid">
+        <!-- ② 类型占比环形图 -->
+        <div class="ui-card">
+          <div class="ui-card-title">案件类型分布 <span class="ui-more">⋯</span></div>
+          <div class="ui-chart">
+            <div class="ui-donut-wrap">
+              <svg class="ui-chart-svg" width="120" height="120" viewBox="0 0 120 120" @click="onDonutClick($event)">
+                <circle cx="60" cy="60" r="50" fill="#f4f6f9"/>
+                <g x-html="donutSvg()"></g>
+                <circle cx="60" cy="60" r="28" fill="#FFFFFF"/>
+              </svg>
+              <div class="ui-donut-center">
+                <span class="ui-donut-num" x-text="dashData.total_cases"></span>
+                <span class="ui-donut-unit">件案件</span>
+              </div>
+            </div>
+            <div class="ui-chart-legend">
+              <template x-for="typeItem in (dashData.type_distribution||[])" :key="'l'+typeItem.type">
+                <div class="ui-legend-item" @click="filterByType(({'新申请':'new','续展':'renewal','变更':'change','转让':'transfer'})[typeItem.type])">
+                  <span class="ui-legend-dot" :style="{background:({新申请:'#06B6D4',续展:'#8B5CF6',变更:'#F59E0B',转让:'#22C55E'})[typeItem.type]}"></span>
+                  <span x-text="typeItem.type"></span>
+                  <span class="ui-legend-val" x-text="typeItem.count+'件'"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+          <div x-show="!((dashData.type_distribution||[]).some(function(t){return t.type==='变更'}))" style="padding:0 4px 2px;font-size:12px;color:var(--ui-sub)">变更 0 件</div>
+        </div>
+
+        <!-- ③ 状态分布条形图 -->
+        <div class="ui-card">
+          <div class="ui-card-title">案件状态分布 <span class="ui-more">⋯</span></div>
+          <div style="padding:8px 0">
+            <div class="ui-bar-row" @click="filterByStatus('草稿')">
+              <div class="ui-bar-label"><span>草稿</span><b x-text="dashData.draft_cases+'件'"></b></div>
+              <div class="ui-bar-track">
+                <div class="ui-bar-fill" :style="'width:'+(dashData.draft_cases/Math.max(1,dashData.total_cases)*100)+'%;background:#F97316'"></div>
+              </div>
+            </div>
+            <div class="ui-bar-row" @click="filterByStatus('已确认')">
+              <div class="ui-bar-label"><span>已确认</span><b x-text="dashData.confirmed_cases+'件'"></b></div>
+              <div class="ui-bar-track">
+                <div class="ui-bar-fill" :style="'width:'+(dashData.confirmed_cases/Math.max(1,dashData.total_cases)*100)+'%;background:#2563EB'"></div>
+              </div>
+            </div>
+            <div class="ui-bar-row" @click="filterByStatus('已注册')">
+              <div class="ui-bar-label"><span>已办结</span><b x-text="dashData.completed_cases||0+'件'"></b></div>
+              <div class="ui-bar-track">
+                <div class="ui-bar-fill" :style="'width:'+((dashData.completed_cases||0)/Math.max(1,dashData.total_cases)*100)+'%;background:#22C55E'"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ④ 费用卡 -->
+        <div class="ui-card">
+          <div class="ui-card-title">费用概览 <span class="ui-more">⋯</span></div>
+          <div style="padding:8px 0">
+            <div style="font-size:13px;color:var(--ui-sub);margin-bottom:6px">待核定费用</div>
+            <div style="font-size:28px;font-weight:600;color:#B45309" x-text="feeData.pending_review_amount != null ? '¥'+feeData.pending_review_amount.toLocaleString() : '-'"></div>
+            <div style="font-size:12px;color:var(--ui-sub);margin-top:4px">
+              <span x-text="feeData.pending_review_count != null ? feeData.pending_review_count : '-'"></span> 笔待核定 ·
+              已核定 <b style="color:var(--ui-text)" x-text="feeData.reviewed_amount != null ? '¥'+feeData.reviewed_amount.toLocaleString() : '-'"></b>
+              （<span x-text="feeData.reviewed_count != null ? feeData.reviewed_count : '-'"></span>笔）
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ui-grid" style="margin-top:14px">
+        <!-- ⑤ 最近案件表 -->
+        <div class="ui-card ui-card-full">
+          <div class="ui-card-title">
+            最近案件
+            <a href="#" @click.prevent="switchView('list')" class="ui-view-all" style="font-size:12px;font-weight:400;color:#334155"><span>查看全部</span> →</a>
+          </div>
+          <div class="ui-filter-bar" x-show="dashFilter">
+            <span>当前筛选：<b x-text="dashFilter?(dashFilter.type?({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[dashFilter.type]:dashFilter.status):''"></b>
+              <span x-text="' · '+filteredRecentCases().length+'件'"></span>
+            </span>
+            <span class="ui-filter-clear" @click="clearDashFilter()">清除筛选 ✕</span>
+          </div>
+          <!-- 桌面端表格 -->
+          <div class="ui-recent-table" style="overflow-x:auto">
+            <table class="table table-sm" style="width:100%">
+              <thead><tr><th>案件编号</th><th>申请人/商标</th><th>类型</th><th>状态</th><th>类别</th><th>商品项</th><th>创建时间</th><th>操作</th></tr></thead>
+              <tbody>
+                <template x-for="c in filteredRecentCases()" :key="c.id">
+                  <tr style="cursor:pointer" @click="openCase(c.id)">
+                    <td><span class="case-no" x-text="c.case_no"></span></td>
+                    <td><span class="font-medium" x-text="maskApplicant(c)||c.trademark_name||''"></span><br><span style="color:#4B5563;font-size:0.8rem" x-text="c.trademark_name&&maskApplicant(c)?c.trademark_name:''"></span></td>
+                    <td><span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']"></span></td>
+                    <td><span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'"></span></td>
+                    <td style="font-size:0.8rem"><span x-text="c.categories||'未分类'" :style="c.categories?'':'color:#4B5563'"></span></td>
+                    <td x-text="(c.item_count||0)+'项'"></td>
+                    <td x-text="tzMD(c.created_at)" style="font-size:0.8rem;color:var(--ui-sub)"></td>
+                    <td><a :href="'/trademark/case/'+c.id+'/edit'" @click.stop class="link text-sm">编辑</a></td>
+                  </tr>
+                </template>
+                <tr x-show="filteredRecentCases().length===0"><td colspan="8" style="padding:24px;text-align:center;color:var(--ui-sub);font-size:13px">
+                  当前筛选下暂无案件
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- 移动端卡片列表 -->
+          <div class="ui-recent-cards">
+            <template x-for="c in filteredRecentCases()" :key="'m'+c.id">
+              <div class="ui-recent-card" @click="openCase(c.id)">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start">
+                  <div>
+                    <span class="case-no" x-text="c.case_no" style="font-size:12px"></span>
+                    <span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']" style="font-size:11px;margin-left:6px"></span>
+                  </div>
+                  <span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'" style="font-size:11px"></span>
+                </div>
+                <div style="margin:6px 0;font-size:14px;font-weight:500;line-height:1.3" x-text="maskApplicant(c)||c.trademark_name||''"></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ui-sub)">
+                  <span x-text="c.trademark_name&&maskApplicant(c)?c.trademark_name:''" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%"></span>
+                  <span x-text="(c.categories||'未分类')+' · '+(c.item_count||0)+'项 · '+tzMDshort(c.created_at)"></span>
+                </div>
+              </div>
+            </template>
+            <div x-show="filteredRecentCases().length===0" style="padding:24px;text-align:center;color:var(--ui-sub);font-size:13px">
+              当前筛选下暂无案件
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ui-grid" style="margin-top:14px">
+        <!-- ⑥ 待办清单卡 -->
+        <div class="ui-card">
+          <div class="ui-card-title">待办提醒 <span class="ui-more">⋯</span></div>
+          <div>
+            <div class="ui-todo-item" @click="switchView('alerts'); monitorStatusFilter='renewal'">
+              <span>⏰ 可续展期商标<template x-if="expiring30===0 && earliestRenew"><span style="font-size:11px;color:var(--ui-sub);margin-left:4px" x-text="'（最早 '+earliestRenew.expiry_date+' 剩'+earliestRenew.daysLeft+'天）'"></span></template></span>
+              <span class="ui-todo-count" x-text="expiring30+'件'"></span>
+            </div>
+            <div class="ui-todo-item" @click="switchView('alerts'); monitorStatusFilter='grace'">
+              <span>⚠️ 宽展期待续展</span>
+              <span class="ui-todo-count" style="color:#B45309" x-text="dashData.renewal_grace+'件'"></span>
+            </div>
+            <div class="ui-todo-item" @click="goList(null,'草稿')">
+              <span>📝 待确认草稿</span>
+              <span class="ui-todo-count" style="color:#64748B" x-text="dashData.draft_cases+'件'"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ⑦ 到期日历mini（未来12个月） -->
+        <div class="ui-card" style="grid-column: span 2">
+          <div class="ui-card-title">到期日历（未来12个月） <span class="ui-more">⋯</span></div>
+          <div class="ui-cal-grid">
+            <template x-for="(m, idx) in monthlyData" :key="'cal'+idx">
+              <div class="ui-cal-month" :style="m.grace>0?'border-left:3px solid var(--ui-orange);padding-left:5px':''">
+                <div class="ui-cal-name" x-text="m.month+'月'"></div>
+                <div x-show="m.exp===0 && m.grace===0" class="ui-cal-num ui-cal-zero">—</div>
+                <div x-show="m.exp>0 || m.grace>0">
+                  <div class="ui-cal-num" x-text="'到期'+m.exp" style="font-size:12px;font-weight:500"></div>
+                  <div x-show="m.grace>0" style="font-size:11px;color:var(--ui-orange);font-weight:500" x-text="'宽展'+m.grace"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- 视图 1：案件列表 -->
-    <div x-show="activeView==='list'" x-cloak>
+    <div x-show="activeView==='list'" x-cloak @keydown.escape.window="caseMoreId=null">
       <div class="card">
         <div class="card-header flex justify-between items-center">
-          <span>案件列表 <span class="text-xs" style="color:#9ca3af" x-show="isAdmin">（管理员 · 全部案件可见）</span></span>
+          <span>案件列表 <span class="text-xs" style="color:#4B5563" x-show="isAdmin">（管理员 · 全部案件可见）</span></span>
           <button class="btn btn-primary btn-sm" @click="switchView('newCase')">+ 新建案件</button>
         </div>
-        <table class="table">
+        <div class="case-toolbar">
+          <label>类型</label>
+          <select x-model="caseTypeFilter" @change="casePage = 1">
+            <option value="全部">全部</option>
+            <option value="new">新申请</option>
+            <option value="renewal">续展</option>
+            <option value="change">变更</option>
+            <option value="transfer">转让</option>
+          </select>
+          <label>状态筛选</label>
+          <select x-model="caseStatusFilter" @change="casePage = 1">
+            <option value="全部">全部</option>
+            <option value="草稿">草稿</option>
+            <option value="已确认">已确认</option>
+            <option value="已提交商标局">已提交商标局</option>
+            <option value="已受理">已受理</option>
+            <option value="初审公告">初审公告</option>
+            <option value="注册公告">注册公告</option>
+            <option value="审查中">审查中</option>
+            <option value="已注册">已注册</option>
+          </select>
+        </div>
+        <div class="table-wrap case-table-wrap" @wheel.passive="caseMoreId=null" @touchmove.passive="caseMoreId=null"><table class="table case-list-table" :class="isAdmin ? '' : 'no-owner'">
           <thead>
             <tr>
-              <th>案件编号</th>
+              <th class="th-sort" @click="sortCases('case_no')">案件编号<span class="sort-arrow" x-show="caseSortKey==='case_no'" x-text="caseSortDir===1?'▲':'▼'"></span></th>
               <th>类型</th>
               <th x-show="isAdmin">所属用户</th>
               <th>申请人 / 商标名称</th>
               <th>类别</th>
-              <th>状态</th>
-              <th>商品</th>
+              <th class="th-sort" @click="sortCases('status')">状态<span class="sort-arrow" x-show="caseSortKey==='status'" x-text="caseSortDir===1?'▲':'▼'"></span></th>
+              <th class="th-sort" @click="sortCases('item_count')">商品<span class="sort-arrow" x-show="caseSortKey==='item_count'" x-text="caseSortDir===1?'▲':'▼'"></span></th>
               <th>操作</th>
             </tr>
           </thead>
           <tbody>
             <template x-if="cases.length===0">
-              <tr><td colspan="8" class="text-center text-gray-400 py-12">暂无案件，点击右上角「新建案件」开始</td></tr>
+              <tr><td colspan="8" style="padding:0">
+                <div class="empty-state">
+                  <div class="es-title">还没有案件</div>
+                  <div class="es-desc">新建申请后，会在这里看到案件进度和状态</div>
+                  <button type="button" class="btn btn-primary btn-sm" @click="switchView('newCase')">+ 新建申请</button>
+                </div>
+              </td></tr>
             </template>
-            <template x-for="c in cases" :key="c.id">
+            <template x-if="cases.length>0 && filteredCases.length===0">
+              <tr><td colspan="8" style="padding:0">
+                <div class="empty-state">
+                  <div class="es-title">当前筛选下没有案件</div>
+                  <div class="es-desc">换个状态看看，或清空筛选显示全部案件</div>
+                  <button type="button" class="btn btn-sm" style="border:1px solid #d8dee9;background:#fff;color:#374151" @click="clearCaseFilter()">清空筛选</button>
+                </div>
+              </td></tr>
+            </template>
+            <template x-for="c in pagedCases" :key="c.id">
               <tr>
-                <td><span class="case-no" x-text="c.case_no"></span></td>
+                <td><span class="case-no" x-text="c.case_no"></span><div x-show="c.source==='client'" class="tag-client" style="margin-top:3px;display:inline-block">客户自助</div></td>
                 <td>
-                  <span :class="(c.case_type||'new')==='renewal'?'tag-renewal':'tag-new'" x-text="(c.case_type||'new')==='renewal'?'续展':'新申请'"></span>
+                  <span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']"></span>
+                  <div x-show="c.monitor_origin==='monitor_cleared'" style="margin-top:3px;font-size:0.75rem;color:#4B5563">来源监控已删除</div>
+                  <div x-show="c.case_type==='renewal' && !c.renewal_monitor_id && c.monitor_origin!=='monitor_cleared'" style="margin-top:3px;font-size:0.75rem;color:#4B5563">手动创建</div>
                 </td>
-                <td x-show="isAdmin" x-text="c.owner_name||'-'" style="color:#9ca3af;font-size:0.8rem"></td>
+                <td x-show="isAdmin" x-text="c.owner_name||'-'" style="color:#4B5563;font-size:0.8rem"></td>
                 <td>
-                  <div class="font-medium" x-text="c.applicant_name||'-'"></div>
-                  <div style="color:#6b7280;font-size:0.8rem" x-text="c.trademark_name||'-'"></div>
+                  <div class="font-medium" x-text="maskApplicant(c)||'-'"></div>
+                  <div style="color:#4B5563;font-size:0.8rem" x-text="c.trademark_name||'-'"></div>
                 </td>
                 <td x-text="c.categories||'-'" style="font-size:0.8rem"></td>
-                <td><span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'"></span></td>
+                <td><span class="case-st" :class="statusCls(c.status)" x-text="statusLabel(c.status)"></span></td>
                 <td x-text="c.item_count+' 项'"></td>
-                <td class="wb-actions">
-                  <a :href="'/trademark/case/'+c.id" class="link text-sm">编辑</a>
-                  <span class="act-sep">·</span>
-                  <a :href="'/trademark/case/'+c.id+'/goods'" class="link-green text-sm">商品</a>
-                  <span class="act-sep">·</span>
-                  <a :href="'/trademark/case/'+c.id+'/confirm'" class="link-purple text-sm">确认书</a>
-                  <span class="act-sep">·</span>
-                  <a :href="'/trademark/api/case/'+c.id+'/export'" class="link-orange text-sm">导出</a>
-                  <span class="act-sep">·</span>
-                  <button @click="deleteCase(c.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
+                <td class="wb-actions case-ops">
+                  <div class="case-more-wrap" @click.outside="caseMoreId=null">
+                    <a :href="'/trademark/case/'+c.id+'/edit'" class="case-edit-btn">编辑</a>
+                    <button type="button" class="case-more-btn" title="更多操作"
+                            :aria-expanded="caseMoreId===c.id ? 'true' : 'false'"
+                            @click="toggleCaseMore(c, $event)">⋯</button>
+                    <div class="case-more-menu" x-show="caseMoreId===c.id" x-cloak @click="caseMoreId=null">
+                      <a :href="'/trademark/case/'+c.id+'/goods'">商品</a>
+                      <a :href="'/trademark/case/'+c.id+'/confirm'">确认书</a>
+                      <button type="button" @click="openStatusModal(c)">状态</button>
+                      <a :href="'/trademark/api/case/'+c.id+'/export'">导出</a>
+                      <button type="button" @click="deleteCase(c.id)" class="case-del">删除</button>
+                    </div>
+                  </div>
                 </td>
               </tr>
             </template>
           </tbody>
-        </table>
+        </table></div>
+        <div class="case-card-list" x-cloak>
+          <template x-for="c in pagedCases" :key="'cc'+c.id">
+            <div class="case-card">
+              <div class="cc-top"><span class="case-no" x-text="c.case_no"></span><span class="case-st" :class="statusCls(c.status)" x-text="statusLabel(c.status)"></span></div>
+              <div class="cc-meta"><span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']"></span><span x-text="maskApplicant(c)||'-'"></span><span x-text="c.trademark_name||'-'"></span></div>
+              <div x-show="c.monitor_origin==='monitor_cleared'" style="font-size:0.75rem;color:#4B5563;margin:2px 0">来源监控已删除</div>
+              <div x-show="c.case_type==='renewal' && !c.renewal_monitor_id && c.monitor_origin!=='monitor_cleared'" style="font-size:0.75rem;color:#4B5563;margin:2px 0">手动创建</div>
+              <div class="cc-cat"><span x-text="c.categories||'-'"></span><span x-text="c.item_count+' 项'"></span></div>
+              <div class="cc-more-wrap" @click.outside="caseMoreId=null">
+                <div class="cc-actions"><a :href="'/trademark/case/'+c.id+'/edit'" class="cc-edit">编辑</a><button @click="toggleCaseMore(c, $event)" class="cc-more">更多 ⋯</button></div>
+                <div class="cc-more-menu" x-show="caseMoreId===c.id" x-cloak @click="caseMoreId=null">
+                  <a :href="'/trademark/case/'+c.id+'/goods'">商品</a>
+                  <a :href="'/trademark/case/'+c.id+'/confirm'">确认书</a>
+                  <button @click="openStatusModal(c)">状态</button>
+                  <a :href="'/trademark/api/case/'+c.id+'/export'">导出</a>
+                  <button @click="deleteCase(c.id)" class="cc-del">删除</button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+        <div class="case-pager">
+          <span class="pg-info">共 <span x-text="filteredCases.length"></span> 条 · 第 <span x-text="caseSafePage"></span> / <span x-text="casePageCount"></span> 页</span>
+          <div class="pg-btns">
+            <button type="button" :disabled="caseSafePage<=1" @click="prevCasePage()">上一页</button>
+            <button type="button" :disabled="caseSafePage>=casePageCount" @click="nextCasePage()">下一页</button>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- 视图 2-4：iframe 嵌入 -->
-    <div x-show="activeView==='newCase'||activeView==='renewal'||activeView==='classify'||activeView==='users'" x-cloak>
+    <div class="wb-embed-view" x-show="activeView==='newCase'||activeView==='renewal'||activeView==='changeForm'||activeView==='transferForm'||activeView==='poaForm'||activeView==='classify'||activeView==='users'||activeView==='customerDetail'||activeView==='orders'" x-cloak>
       <div class="wb-iframe-wrap">
         <iframe :src="iframeSrc" id="wbIframe" @load="onIframeLoad()" class="wb-iframe"></iframe>
       </div>
@@ -121,32 +769,101 @@
       <div class="card">
         <div class="card-header flex justify-between items-center">
           <span>续展监控面板</span>
-          <div class="flex gap-2">
-            <button class="btn btn-orange btn-sm" @click="showImport=true; importMsg=''">导入 Excel</button>
-            <button class="btn btn-primary btn-sm" @click="showAddForm=true">+ 添加商标</button>
-            <button class="btn btn-outline btn-sm" @click="loadAlerts(); loadMonitor()">刷新</button>
+          <div class="monitor-head-right">
+            <div class="monitor-actions">
+              <button type="button" class="icon-btn" @click="loadAlerts(); loadMonitor()" title="刷新" aria-label="刷新">↻</button>
+              <div class="batch-wrap" @click.outside="batchMenuOpen=false">
+                <button type="button" class="btn btn-outline btn-sm batch-trigger" @click="batchMenuOpen=!batchMenuOpen"
+                        :disabled="selectedMonitorIds.length===0"
+                        x-text="'批量操作'+(selectedMonitorIds.length>0?' ('+selectedMonitorIds.length+')':'')"></button>
+                <div class="batch-menu" x-show="batchMenuOpen" x-cloak>
+                  <button type="button" @click="batchMenuOpen=false; batchToCase()" :disabled="!selectedMonitorIds.length" x-text="'批量转案件'+(selectedMonitorIds.length?' ('+selectedMonitorIds.length+')':'')"></button>
+                  <button type="button" @click="batchMenuOpen=false; batchGenerate()" :disabled="!selectedMonitorIds.length" x-text="'批量生成文件'+(selectedMonitorIds.length?' ('+selectedMonitorIds.length+')':'')"></button>
+                  <button type="button" @click="batchMenuOpen=false; showBatchEdit=true" :disabled="!selectedMonitorIds.length" x-text="'批量编辑'+(selectedMonitorIds.length?' ('+selectedMonitorIds.length+')':'')"></button>
+                  <div class="divider"></div>
+                  <button type="button" class="danger" @click="batchMenuOpen=false; batchDeleteMonitors()" :disabled="!selectedMonitorIds.length" x-text="'批量删除'+(selectedMonitorIds.length?' ('+selectedMonitorIds.length+')':'')"></button>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-sm" @click="showAddForm=true">+ 添加商标</button>
+            </div>
+            <div class="monitor-legend">
+              <span class="lg">
+                <svg viewBox="0 0 16 16" width="14" height="14" style="flex-shrink:0" aria-hidden="true"><path d="M8 2 L15 14 L1 14 Z" fill="#92400e"></path></svg>
+                <b style="color:#92400e">待处理</b>
+                <span class="lg-desc">续展期内</span>
+              </span>
+              <span class="lg">
+                <svg viewBox="0 0 16 16" width="14" height="14" style="flex-shrink:0" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#9a3412"></circle></svg>
+                <b style="color:#9a3412">宽展期</b>
+                <span class="lg-desc">可续展·加宽展费</span>
+              </span>
+              <span class="lg">
+                <svg viewBox="0 0 16 16" width="14" height="14" style="flex-shrink:0" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#991b1b"></circle></svg>
+                <b style="color:#991b1b">已失效</b>
+                <span class="lg-desc">超宽展期</span>
+              </span>
+              <span class="lg">
+                <svg viewBox="0 0 16 16" width="14" height="14" style="flex-shrink:0" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="#15803d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                <b style="color:#15803d">已确认</b>
+                <span class="lg-desc">正常监控</span>
+              </span>
+            </div>
           </div>
         </div>
 
         <!-- 统计摘要 -->
-        <div class="p-4 flex gap-3">
-          <div class="stat-box stat-yellow">
+        <div class="p-4 flex" style="flex-wrap:wrap;gap:16px">
+          <div class="stat-box" :class="alertData.renewal_period.length>0?'':'stat-zero'">
             <div class="stat-num" x-text="alertData.renewal_period.length"></div>
             <div class="stat-label">续展期内</div>
           </div>
-          <div class="stat-box stat-red">
-            <div class="stat-num" x-text="alertData.expired.length"></div>
-            <div class="stat-label">已过期</div>
+          <div class="stat-box" :class="alertData.grace.length>0?'stat-alert':'stat-zero'">
+            <div class="stat-num" x-text="alertData.grace.length"></div>
+            <div class="stat-label">宽展期（+宽展费）</div>
           </div>
-          <div class="stat-box stat-gray">
+          <div class="stat-box" :class="alertData.expired.length>0?'stat-alert':'stat-zero'">
+            <div class="stat-num" x-text="alertData.expired.length"></div>
+            <div class="stat-label">已失效</div>
+          </div>
+          <div class="stat-box" :class="clientCount>0?'':'stat-zero'">
+            <div class="stat-num" x-text="clientCount"></div>
+            <div class="stat-label">客户数</div>
+          </div>
+          <div class="stat-box" :class="monitorList.filter(m=>m.status==='discarded').length>0?'':'stat-zero'">
             <div class="stat-num" x-text="monitorList.filter(m=>m.status==='discarded').length"></div>
             <div class="stat-label">已放弃</div>
           </div>
         </div>
 
+        <!-- 搜索 & 筛选 -->
+        <div class="px-4 pb-2 flex gap-2 items-center flex-wrap monitor-toolbar">
+          <button type="button" class="btn btn-outline btn-sm" @click="showImport=true; importMsg=''" style="white-space:nowrap">导入 Excel</button>
+          <div class="flex-1" style="min-width:200px">
+            <input type="text" x-model="monitorSearch" class="form-input" placeholder="搜索客户名 / 注册号 / 商标名称...">
+          </div>
+          <select x-model="monitorStatusFilter" class="form-input" style="width:auto;min-width:100px">
+            <option value="all">全部状态</option>
+            <option value="active">监控中</option>
+            <option value="renewal">续展期内</option>
+            <option value="grace">宽展期</option>
+            <option value="expired">已失效</option>
+            <option value="discarded">已放弃</option>
+          </select>
+          <button class="btn btn-outline btn-sm" @click="expandAllGroups()">展开全部</button>
+          <button class="btn btn-outline btn-sm" @click="collapseAllGroups()">收起全部</button>
+          <div class="col-toggle-wrap" @click.outside="renewalColsOpen=false">
+            <button type="button" class="btn btn-outline btn-sm" @click="renewalColsOpen=!renewalColsOpen">列</button>
+            <div class="col-toggle-panel" x-show="renewalColsOpen" x-cloak>
+              <label class="col-toggle-item"><input type="checkbox" :checked="renewalCols.agent" @change="toggleRenewalCol('agent')"> 代理机构</label>
+              <label class="col-toggle-item"><input type="checkbox" :checked="renewalCols.notes" @change="toggleRenewalCol('notes')"> 备注</label>
+              <label class="col-toggle-item"><input type="checkbox" :checked="renewalCols.addr" @change="toggleRenewalCol('addr')"> 申请人地址</label>
+            </div>
+          </div>
+        </div>
+
         <!-- 导入弹窗 -->
-        <div x-show="showImport" class="p-4 border-t" style="background:#fffbeb">
-          <p class="text-sm mb-3" style="color:#92400e">导入前请先<a href="/trademark/api/renewal-monitor/template" class="link-orange">下载模板</a>。模板格式与天眼查导出的"商标信息.xlsx"一致，从天眼查下载后直接导入即可，无需手动调整列序。</p>
+        <div x-show="showImport" x-transition.opacity.scale.duration-200 class="p-4 border-t" style="background:#fffbeb">
+          <p class="text-sm mb-3" style="color:#92400e">导入前请先<a href="/trademark/api/renewal-monitor/template" class="link-orange">下载模板</a>。模板格式与权大师导出的"商标信息.xlsx"一致，从权大师下载后直接导入即可，无需手动调整列序。</p>
           <div class="flex gap-3 items-end">
             <div class="flex-1">
               <label class="form-label">选择 Excel 文件（.xlsx）</label>
@@ -158,11 +875,11 @@
             </button>
             <button class="btn btn-outline btn-sm" @click="showImport=false">取消</button>
           </div>
-          <p x-show="importMsg" class="text-sm mt-2" :style="importOk?'color:#15803d':'color:#dc2626'" x-text="importMsg"></p>
+          <p x-show="importMsg" class="text-sm mt-2" :style="importOk?'color:#047857':'color:#B91C1C'" x-text="importMsg"></p>
         </div>
 
         <!-- 添加弹窗 -->
-        <div x-show="showAddForm" class="p-4 border-t" style="background:#f0fdf4">
+        <div x-show="showAddForm" x-transition.opacity.scale.duration-200 class="p-4 border-t" style="background:#f0fdf4">
           <div class="grid grid-cols-3 gap-3">
             <div>
               <label class="form-label">商标注册号 <span style="color:#ef4444">*</span></label>
@@ -211,70 +928,361 @@
           </div>
         </div>
 
-        <!-- 监控列表 -->
-        <table class="table">
-          <thead>
-            <tr>
-              <th>注册号</th>
-              <th>商标名称</th>
-              <th>类别</th>
-              <th>申请人</th>
-              <th>地址</th>
-              <th>注册日期</th>
-              <th>截止日期</th>
-              <th>商品/服务</th>
-              <th>代理机构</th>
-              <th>状态</th>
-              <th>备注</th>
-              <th>操作</th>
-            </tr>
-          </thead>
+        <!-- 批量编辑公司信息 -->
+        <div x-show="showBatchEdit" x-transition.opacity.scale.duration-200 class="p-4 border-t" style="background:#F1F5F9">
+          <div style="margin-bottom:12px;font-weight:600;color:#334155">批量编辑公司信息 — 已选中 <span x-text="selectedMonitorIds.length" style="color:#334155"></span> 条</div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="form-label">统一社会信用代码</label>
+              <input type="text" x-model="batchEditForm.credit_code" class="form-input" placeholder="如：91220181MA17888L37">
+            </div>
+            <div>
+              <label class="form-label">联系人</label>
+              <input type="text" x-model="batchEditForm.contact_person" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">联系电话</label>
+              <input type="text" x-model="batchEditForm.contact_phone" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">联系地址</label>
+              <input type="text" x-model="batchEditForm.contact_address" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">邮编</label>
+              <input type="text" x-model="batchEditForm.contact_zip" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">邮箱</label>
+              <input type="text" x-model="batchEditForm.email" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">申请人名称</label>
+              <input type="text" x-model="batchEditForm.applicant_name" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">申请人地址</label>
+              <input type="text" x-model="batchEditForm.applicant_address" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">代理机构</label>
+              <input type="text" x-model="batchEditForm.agent_org" class="form-input">
+            </div>
+            <div>
+              <label class="form-label">申请人类型</label>
+              <select x-model="batchEditForm.applicant_type" class="form-input">
+                <option value="">不修改</option>
+                <option value="法人组织">法人组织</option>
+                <option value="自然人">自然人</option>
+              </select>
+            </div>
+            <div x-show="batchEditForm.applicant_type==='自然人'">
+              <label class="form-label">身份证号</label>
+              <input type="text" x-model="batchEditForm.id_number" class="form-input" placeholder="18位身份证号码">
+            </div>
+            <div class="flex items-end gap-2" style="grid-column:1/-1">
+              <button class="btn btn-primary" @click="batchUpdateMonitor()">应用到选中的 <span x-text="selectedMonitorIds.length"></span> 条记录</button>
+              <button class="btn btn-outline btn-sm" @click="showBatchEdit=false; resetBatchEditForm()">取消</button>
+              <span style="font-size:12px;color:#4B5563">留空的字段不会被更新，只更新填写了的字段</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 空状态 -->
+        <div x-show="monitorList.length===0" class="empty-state">
+          <div class="es-title">还没有续展监控记录</div>
+          <div class="es-desc">从权大师导出「商标信息.xlsx」后导入，或手动添加一枚商标开始监控</div>
+          <div class="flex gap-2 justify-center" style="flex-wrap:wrap">
+            <button type="button" class="btn btn-outline btn-sm" @click="showImport=true; importMsg=''">导入 Excel</button>
+            <button type="button" class="btn btn-primary btn-sm" @click="showAddForm=true">+ 添加商标</button>
+          </div>
+        </div>
+
+        <!-- 搜索无结果 -->
+        <div x-show="monitorList.length>0 && groupedMonitorClients.length===0" class="empty-state">
+          <div class="es-title">没有匹配的客户</div>
+          <div class="es-desc">当前搜索或筛选条件下找不到续展记录，清空搜索即可恢复列表</div>
+          <button type="button" class="btn btn-outline btn-sm" @click="clearMonitorFilters()">清空搜索条件</button>
+        </div>
+
+        <!-- 列显示提示 -->
+        <div x-show="renewalOverflow" class="renewal-col-tip" x-text="'已显示 '+renewalColsCount+' 列，可横向滚动查看'"></div>
+
+        <!-- 客户分组列表 -->
+        <div class="monitor-groups px-4 pb-4">
+          <template x-for="group in groupedMonitorClients" :key="group.name">
+            <div class="monitor-group mb-3">
+              <!-- 组头部 -->
+              <div class="monitor-group-header" @click="toggleGroup(group.name)"
+                   :class="(group.name==='__unfiled__'?'group-header-unfiled':'') + (isGroupExpanded(group.name)?' mg-expanded':'')">
+                <div class="flex items-center gap-2 flex-1" style="min-width:0">
+                  <span class="group-arrow" x-text="isGroupExpanded(group.name)?'▼':'▶'"></span>
+                  <span class="group-name" x-text="group.name==='__unfiled__'?'待完善（无申请人信息）':group.name"
+                        :style="group.name==='__unfiled__'?'color:#64748B':''"></span>
+                  <span class="group-badge" x-text="group.items.length+'个商标'"></span>
+                  <span x-show="group.earliestExpiry" class="text-xs" style="white-space:nowrap;color:#4B5563">最早到期 <span x-text="group.earliestExpiry" class="font-medium"></span></span>
+                  <span x-show="group.earliestExpiry" class="exp-badge" :class="groupExpiryClass(group)" x-text="groupExpiryText(group)"></span>
+                </div>
+                <div class="group-stats flex gap-3 items-center flex-shrink-0">
+                  <span x-show="group.renewalCount>0" class="status-draft" :title="group.renewalCount+'个续展期内'"><i class="mg-dot" style="background:#92400e"></i><span x-text="'待处理 '+group.renewalCount"></span></span>
+                  <span x-show="group.graceCount>0" class="mg-tag-grace" :title="group.graceCount+'个宽展期（+宽展费）'"><i class="mg-dot" style="background:#9a3412"></i><span x-text="'宽展期 '+group.graceCount"></span></span>
+                  <span x-show="group.expiredCount>0" class="mg-tag-red" :title="group.expiredCount+'个已失效'"><i class="mg-dot" style="background:#991b1b"></i><span x-text="'已失效 '+group.expiredCount"></span></span>
+                  <span x-show="group.normalCount>0" class="status-confirmed" :title="group.normalCount+'个正常'"><i class="mg-dot" style="background:#15803d"></i><span x-text="'已确认 '+group.normalCount"></span></span>
+                </div>
+              </div>
+              <!-- 组内容 -->
+              <div x-show="isGroupExpanded(group.name)" class="monitor-group-body">
+                <div class="table-wrap"><table class="table ops-table monitor-table" :style="'width:'+renewalTableWidth+'px'">
+                  <thead>
+                    <tr>
+                      <th class="col-sel"><input type="checkbox" @change="toggleGroupAll(group.name,$event)" :checked="isGroupAllSelected(group.name)"></th>
+                      <th class="col-reg">注册号</th>
+                      <th class="col-tm">商标名称</th>
+                      <th class="col-cat">类别</th>
+                      <th class="col-addr" x-show="renewalCols.addr">申请人地址</th>
+                      <th class="col-regdate">注册日期</th>
+                      <th class="col-exp">截止日期</th>
+                      <th class="col-goods">商品/服务</th>
+                      <th class="col-agent" x-show="renewalCols.agent">代理机构</th>
+                      <th class="col-status">状态</th>
+                      <th class="col-notes" x-show="renewalCols.notes">备注</th>
+                      <th class="col-ops">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="m in group.items" :key="m.id">
+                      <tr :class="rowClass(m)">
+                        <td class="col-sel"><input type="checkbox" :value="m.id" x-model="selectedMonitorIds"></td>
+                        <td class="col-reg font-medium" :title="m.registration_no||'-'"><span class="ellip" x-text="m.registration_no"></span></td>
+                        <td class="col-tm" :title="m.trademark_name||'-'"><span class="ellip" x-text="m.trademark_name||'-'"></span></td>
+                        <td class="col-cat" :title="m.category||'-'" x-text="m.category||'-'"></td>
+                        <td class="col-addr" x-show="renewalCols.addr" :title="m.applicant_address||'-'"><span class="ellip" x-text="m.applicant_address||'-'"></span></td>
+                        <td class="col-regdate mon-date" :title="m.registration_date||'-'" x-text="m.registration_date||'-'"></td>
+                        <td class="col-exp mon-date" :title="m.expiry_date||'-'"><strong :class="expiryClass(m)" x-text="m.expiry_date||'-'"></strong><span x-show="m.status==='active' && m.expiry_date" :class="expiryCountClass(m)" x-text="expiryCountText(m)"></span></td>
+                        <td class="col-goods" :title="m.goods||'-'"><span class="ellip" x-text="m.goods||'-'"></span></td>
+                        <td class="col-agent" x-show="renewalCols.agent" :title="m.agent_org||'-'"><span class="ellip" x-text="m.agent_org||'-'"></span></td>
+                        <td class="col-status" :title="m.status==='converted'?'已转案件':(m.status==='discarded'?'已放弃':'监控中')" x-text="m.status==='converted'?'已转案件':(m.status==='discarded'?'已放弃':'监控中')"></td>
+                        <td class="col-notes" x-show="renewalCols.notes" :title="m.notes||'-'"><span class="ellip" x-text="m.notes||'-'"></span></td>
+                        <td class="col-ops ops-cell">
+                          <div class="row-ops" @click.outside="monitorMoreId=null">
+                            <button type="button" class="ops-main" title="生成续展文件"
+                                    :disabled="genGenerating" @click.stop="generateMonitor(m)">生成</button>
+                            <button type="button" class="ops-more" title="更多操作"
+                                    :aria-expanded="monitorMoreId===m.id?'true':'false'"
+                                    @click.stop="toggleOps('monitor', m.id, $event)">⋯</button>
+                            <div class="ops-menu" x-show="monitorMoreId===m.id" x-cloak @click="monitorMoreId=null">
+                              <button type="button" @click="generateMonitor(m)" :disabled="genGenerating">生成文件</button>
+                              <button type="button" x-show="m.status==='active'" @click="toCase(m)">转为案件</button>
+                              <button type="button" x-show="m.status==='active'" @click="discardMonitor(m.id)">放弃</button>
+                              <button type="button" x-show="m.status==='discarded'" @click="restoreMonitor(m.id)">恢复</button>
+                              <button type="button" class="danger" @click="deleteMonitor(m.id)">删除</button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table></div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- 生成文件走与续展表单同一路径：申请书×N + 委托书×N + 确认书 + 报送材料清单 -->
+    </div>
+
+    <!-- 视图：费用台账 (admin only) -->
+    <div x-show="activeView==='fees'" x-cloak>
+      <div class="card">
+        <div class="card-header flex justify-between items-center">
+          <span>费用台账</span>
+          <button class="btn btn-primary btn-sm" @click="showFeeForm=true">+ 添加费用</button>
+        </div>
+        <div class="p-4 flex fee-summary" style="flex-wrap:wrap;gap:16px">
+          <div class="stat-box fee-stat" role="button" tabindex="0" data-fee-filter="unpaid"
+               :class="[feeData.total_amount>0?'':'stat-zero', feeFilter==='unpaid'?'fee-stat-on':'']"
+               @click="setFeeFilter('unpaid')" @keydown.enter.prevent="setFeeFilter('unpaid')" @keydown.space.prevent="setFeeFilter('unpaid')"><div class="stat-num"><span class="stat-cur">¥</span><span x-text="feeData.total_amount.toLocaleString()"></span></div><div class="stat-label">应收总额 · 全部未收</div></div>
+          <div class="stat-box fee-stat" role="button" tabindex="0" data-fee-filter="paid"
+               :class="[feeData.total_paid>0?'stat-pos':'stat-zero', feeFilter==='paid'?'fee-stat-on':'']"
+               @click="setFeeFilter('paid')" @keydown.enter.prevent="setFeeFilter('paid')" @keydown.space.prevent="setFeeFilter('paid')"><div class="stat-num"><span class="stat-cur">¥</span><span x-text="feeData.total_paid.toLocaleString()"></span></div><div class="stat-label">已收总额</div></div>
+          <div class="stat-box fee-stat" role="button" tabindex="0" data-fee-filter="unpaid"
+               :class="[feeData.unpaid>0?'':'stat-zero', feeFilter==='unpaid'?'fee-stat-on':'']"
+               @click="setFeeFilter('unpaid')" @keydown.enter.prevent="setFeeFilter('unpaid')" @keydown.space.prevent="setFeeFilter('unpaid')"><div class="stat-num"><span class="stat-cur">¥</span><span x-text="feeData.unpaid.toLocaleString()"></span></div><div class="stat-label">未收总额</div></div>
+          <div class="stat-box fee-stat" role="button" tabindex="0" data-fee-filter="pending"
+               :class="[feeData.pending_review_amount>0?'':'stat-zero', feeFilter==='pending'?'fee-stat-on':'']"
+               @click="setFeeFilter('pending')" @keydown.enter.prevent="setFeeFilter('pending')" @keydown.space.prevent="setFeeFilter('pending')"><div class="stat-num"><span class="stat-cur">¥</span><span x-text="feeData.pending_review_amount.toLocaleString()"></span></div><div class="stat-label">待核定 · <span x-text="feeCaliberCount('待核定')"></span> 笔</div></div>
+          <div class="stat-box fee-stat" role="button" tabindex="0" data-fee-filter="reviewed"
+               :class="[feeData.reviewed_amount>0?'':'stat-zero', feeFilter==='reviewed'?'fee-stat-on':'']"
+               @click="setFeeFilter('reviewed')" @keydown.enter.prevent="setFeeFilter('reviewed')" @keydown.space.prevent="setFeeFilter('reviewed')"><div class="stat-num"><span class="stat-cur">¥</span><span x-text="feeData.reviewed_amount.toLocaleString()"></span></div><div class="stat-label">已核定 · <span x-text="feeCaliberCount('已核定')"></span> 笔</div></div>
+        </div>
+        <div class="fee-filter-bar" id="fee-filter-info" x-show="feeFilter" x-cloak
+             :data-count="filteredFees.length" :data-amount="filteredFeeAmount">
+          <span x-text="feeFilterText()"></span>
+          <button type="button" class="fee-filter-clear" @click="clearFeeFilter()">清除筛选</button>
+        </div>
+        <div x-show="showFeeForm" x-transition.opacity.scale.duration-200 class="p-4 border-t" style="background:#f0fdf4">
+          <div class="grid grid-cols-3 gap-3">
+            <div><label class="form-label">关联案件</label><select x-model="feeForm.case_id" class="form-input"><option value="">无</option><template x-for="c in cases" :key="c.id"><option :value="c.id" x-text="c.case_no+' - '+(maskApplicant(c)||c.trademark_name||'')"></option></template></select></div>
+            <div><label class="form-label">费用说明 <span style="color:#ef4444">*</span></label><input type="text" x-model="feeForm.description" class="form-input" placeholder="如：商标注册代理费"></div>
+            <div><label class="form-label">费用类型</label><select x-model="feeForm.fee_type" class="form-input"><option>代理费</option><option>官费</option><option>其他</option></select></div>
+            <div><label class="form-label">金额</label><input type="number" x-model="feeForm.amount" class="form-input" step="0.01" placeholder="0.00"></div>
+            <div><label class="form-label">已收金额</label><input type="number" x-model="feeForm.paid" class="form-input" step="0.01" placeholder="0.00"></div>
+            <div><label class="form-label">日期</label><input type="date" x-model="feeForm.fee_date" class="form-input"></div>
+            <div><label class="form-label">备注</label><input type="text" x-model="feeForm.notes" class="form-input"></div>
+            <div class="flex items-end gap-2"><button class="btn btn-primary" @click="addFee()">添加</button><button class="btn btn-outline btn-sm" @click="showFeeForm=false">取消</button></div>
+          </div>
+        </div>
+        <div class="table-wrap fee-table-wrap"><table class="table ops-table fee-table">
+          <thead><tr><th>案件编号</th><th>申请人</th><th>费用说明</th><th>类型</th><th>金额</th><th>已收</th><th>未收</th><th>日期</th><th>操作</th></tr></thead>
           <tbody>
-            <template x-if="monitorList.length===0">
-              <tr><td colspan="12" class="text-center text-gray-400 py-8">暂无监控记录，请导入 Excel 或手动添加</td></tr>
-            </template>
-            <template x-for="m in monitorList" :key="m.id">
-              <tr :class="rowClass(m)">
-                <td class="font-medium" x-text="m.registration_no"></td>
-                <td x-text="m.trademark_name||'-'"></td>
-                <td x-text="m.category||'-'"></td>
+            <template x-for="f in filteredFees" :key="f.id">
+              <tr :class="isFeeVoid(f) ? 'fee-void' : (f.paid>=f.amount?'row-ok':(f.paid>0?'row-partial':''))">
                 <td>
-                  <span x-show="!editing[m.id]||!editing[m.id].applicant_name"
-                        :class="(!m.applicant_name||m.applicant_name.trim()==='') ? 'text-red-600 cursor-pointer border-b border-dashed border-red-400' : 'cursor-pointer'"
-                        @click="startEdit(m.id,'applicant_name')"
-                        x-text="m.applicant_name||'未填写'"></span>
-                  <input x-show="editing[m.id]&&editing[m.id].applicant_name"
-                         :id="'edit-applicant_name-'+m.id"
-                         type="text" x-model="m.applicant_name" class="form-input text-sm"
-                         @blur="saveEdit(m.id,'applicant_name')"
-                         @keydown.enter="saveEdit(m.id,'applicant_name')" style="width:100px">
+                  <span x-show="isFeeVoid(f)" class="fee-void-tag">已作废</span>
+                  <span class="case-no" x-text="f.case_no||'-'"></span>
                 </td>
-                <td x-text="m.applicant_address||'-'" style="font-size:0.8rem;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" :title="m.applicant_address"></td>
-                <td x-text="m.registration_date||'-'"></td>
-                <td :class="expiryClass(m)"><strong x-text="m.expiry_date||'-'"></strong></td>
-                <td x-text="m.goods||'-'" style="font-size:0.75rem;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" :title="m.goods"></td>
-                <td>
-                  <span x-show="!editing[m.id]||!editing[m.id].agent_org"
-                        :class="(!m.agent_org||m.agent_org.trim()==='') ? 'text-red-600 cursor-pointer border-b border-dashed border-red-400' : 'cursor-pointer'"
-                        @click="startEdit(m.id,'agent_org')"
-                        x-text="m.agent_org||'未填写'"></span>
-                  <input x-show="editing[m.id]&&editing[m.id].agent_org"
-                         :id="'edit-agent_org-'+m.id"
-                         type="text" x-model="m.agent_org" class="form-input text-sm"
-                         @blur="saveEdit(m.id,'agent_org')"
-                         @keydown.enter="saveEdit(m.id,'agent_org')" style="width:100px">
-                </td>
-                <td x-text="m.status==='discarded'?'已放弃':'监控中'"></td>
-                <td x-text="m.notes||'-'" style="font-size:0.8rem;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td>
-                <td class="space-x-2">
-                  <button x-show="m.status!=='discarded'" @click="discardMonitor(m.id)" class="link text-sm" style="background:none;border:none;cursor:pointer">放弃</button>
-                  <button x-show="m.status==='discarded'" @click="restoreMonitor(m.id)" class="link-green text-sm" style="background:none;border:none;cursor:pointer">恢复</button>
-                  <button @click="deleteMonitor(m.id)" class="link-danger text-sm" style="background:none;border:none;cursor:pointer">删除</button>
+                <td :title="isFeeVoid(f)?'（无主费用）':(f.applicant_name||'-')"><span class="ellip" x-text="isFeeVoid(f)?'（无主费用）':(f.applicant_name||'-')"></span></td>
+                <td :title="f.description||'-'"><span class="ellip" x-text="f.description||'-'"></span></td>
+                <td><span :class="f.fee_type==='官费'?'tag-new':''" x-text="f.fee_type" style="font-size:0.75rem"></span></td>
+                <td class="font-medium" x-text="'¥'+f.amount.toLocaleString()"></td>
+                <td style="color:#047857" x-text="'¥'+f.paid.toLocaleString()"></td>
+                <td :style="(f.amount-f.paid)>0?'color:#B91C1C':'color:#4B5563'" x-text="'¥'+(f.amount-f.paid).toLocaleString()"></td>
+                <td x-text="f.fee_date||'-'" style="white-space:nowrap;font-size:0.8rem"></td>
+                <td class="ops-cell">
+                  <div class="row-ops" @click.outside="feeMoreId=null">
+                    <a x-show="f.case_id" class="ops-main" :href="'/trademark/case/'+f.case_id" title="查看关联案件">案件</a>
+                    <button x-show="!f.case_id" type="button" class="ops-main" disabled title="无关联案件">案件</button>
+                    <button type="button" class="ops-more" title="更多操作"
+                            :aria-expanded="feeMoreId===f.id?'true':'false'"
+                            @click.stop="toggleOps('fee', f.id, $event)">⋯</button>
+                    <div class="ops-menu" x-show="feeMoreId===f.id" x-cloak @click="feeMoreId=null">
+                      <a x-show="f.case_id" :href="'/trademark/case/'+f.case_id">查看关联案件</a>
+                      <button type="button" @click="deleteFee(f.id)" class="danger">删除</button>
+                    </div>
+                  </div>
                 </td>
               </tr>
             </template>
+            <tr x-show="filteredFees.length===0" class="fee-empty-row"><td colspan="9" style="padding:0">
+              <div class="empty-state">
+                <div class="es-title" x-text="feeFilter?'当前筛选没有记录':'还没有费用记录'"></div>
+                <div class="es-desc" x-text="feeFilter?'换个条件，或点上方「清除筛选」看全部':'新建案件后会自动生成应收，也可以手动添加'"></div>
+                <button type="button" class="btn btn-primary btn-sm" @click="showFeeForm=true">+ 手动添加费用</button>
+              </div>
+            </td></tr>
           </tbody>
-        </table>
+        </table></div>
+        <div class="fee-card-list" x-cloak>
+          <template x-for="f in filteredFees" :key="'fc'+f.id">
+            <div class="fee-card" :class="f.paid>=f.amount?'row-ok':(f.paid>0?'row-partial':'')">
+              <div class="fc-top"><span class="case-no" x-text="f.case_no||'-'"></span><span x-text="f.description"></span></div>
+              <div class="fc-applicant" x-text="f.applicant_name||'-'"></div>
+              <div class="fc-amount"><span x-text="'¥'+f.amount.toLocaleString()"></span><span :style="(f.amount-f.paid)>0?'color:#B91C1C':'color:#4B5563'" x-text="'未收 ¥'+(f.amount-f.paid).toLocaleString()"></span><span x-text="f.fee_date||'-'"></span></div>
+              <button @click="deleteFee(f.id)" class="fc-del">删除</button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- 视图：操作日志 (admin only) -->
+    <div x-show="activeView==='audit'" x-cloak>
+      <div class="card">
+        <div class="card-header flex justify-between items-center">
+          <span>操作日志</span>
+          <button class="btn btn-outline btn-sm" @click="loadAuditLog()">刷新</button>
+        </div>
+        <div class="table-wrap audit-table-wrap"><table class="table ops-table audit-table">
+          <thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>对象类型</th><th>详情</th><th>操作</th></tr></thead>
+          <tbody>
+            <template x-for="e in auditLog" :key="e.id">
+              <tr>
+                <td style="white-space:nowrap;font-size:0.8rem;color:#4B5563" x-text="tzShift(e.created_at)"></td>
+                <td :title="e.username||'-'"><span class="ellip" x-text="e.username||'-'"></span></td>
+                <td x-text="e.action"></td>
+                <td><span class="tag-new" x-text="e.target_type"></span></td>
+                <td class="audit-detail" :title="e.details||'-'" style="font-size:0.8rem;color:#4B5563"><span class="ellip" x-text="e.details||'-'"></span></td>
+                <td class="ops-cell">
+                  <div class="row-ops" @click.outside="auditMoreId=null">
+                    <button type="button" class="ops-main" title="复制详情" @click.stop="copyText(e.details||'', '详情')">详情</button>
+                    <button type="button" class="ops-more" title="更多操作"
+                            :aria-expanded="auditMoreId===e.id?'true':'false'"
+                            @click.stop="toggleOps('audit', e.id, $event)">⋯</button>
+                    <div class="ops-menu" x-show="auditMoreId===e.id" x-cloak @click="auditMoreId=null">
+                      <button type="button" @click="copyText(e.details||'', '详情')">复制详情</button>
+                      <button type="button" @click="copyText(e.username||'', '操作人')">复制操作人</button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </template>
+            <tr x-show="!auditLog||auditLog.length===0"><td colspan="6" style="padding:0">
+              <div class="empty-state">
+                <div class="es-title">还没有操作记录</div>
+                <div class="es-desc">新建、修改案件或导入续展后，关键操作会记录在这里</div>
+                <button type="button" class="btn btn-outline btn-sm" @click="loadAuditLog()">刷新</button>
+              </div>
+            </td></tr>
+          </tbody>
+        </table></div>
+        <div class="audit-card-list" x-cloak>
+          <template x-for="e in auditLog" :key="'ac'+e.id">
+            <div class="audit-card">
+              <div class="ac-top"><span x-text="tzShift(e.created_at)"></span><span class="tag-new" x-text="e.target_type"></span></div>
+              <div class="ac-mid"><strong x-text="e.username"></strong><span x-text="e.action"></span></div>
+              <div class="ac-detail" x-text="e.details||'-'"></div>
+              <div class="ac-actions"><button type="button" @click="copyText(e.details||'', '详情')">复制详情</button></div>
+            </div>
+          </template>
+          <div x-show="!auditLog||auditLog.length===0" class="empty-state">
+            <div class="es-title">还没有操作记录</div>
+            <button type="button" class="btn btn-outline btn-sm" @click="loadAuditLog()">刷新</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 案件状态时间线弹窗 -->
+    <div x-show="statusModal.open" x-transition.opacity.duration-200 class="modal-overlay" @click.self="statusModal.open=false" x-cloak>
+      <div class="modal-card">
+        <div class="modal-header">
+          <span x-text="'案件状态 · '+(statusModal.caseNo||'')"></span>
+          <button @click="statusModal.open=false" class="modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="text-sm mb-3" style="color:#4B5563">状态按商标局实际流程流转，管理员可更新，客户只读。</p>
+          <div class="status-timeline">
+            <template x-if="!statusModal.logs || statusModal.logs.length===0">
+              <p class="text-center text-sm py-4" style="color:#4B5563">暂无状态记录</p>
+            </template>
+            <template x-for="(s, idx) in statusModal.logs" :key="s.id">
+              <div class="status-tl-item" :class="idx===0?'status-tl-current':''">
+                <div class="status-tl-dot" :style="'background:'+statusColor(s.status)"></div>
+                <div class="status-tl-body">
+                  <div class="flex items-center gap-2">
+                    <span class="font-medium" x-text="s.status"></span>
+                    <span class="text-xs" style="color:#4B5563" x-text="tzShift(s.created_at)"></span>
+                    <span x-show="idx===0" class="text-xs" style="color:#047857">（当前）</span>
+                  </div>
+                  <div x-show="s.notes" class="text-xs mt-0.5" style="color:#4B5563" x-text="s.notes"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+          <template x-if="isAdmin">
+            <div class="mt-4 pt-3" style="border-top:1px solid #e5e7eb">
+              <p class="form-label font-semibold mb-2">更新状态</p>
+              <div class="flex gap-2 items-start">
+                <select x-model="statusModal.newStatus" class="form-input" style="width:auto;min-width:130px">
+                  <template x-for="st in statusOptions" :key="st"><option :value="st" x-text="st"></option></template>
+                </select>
+                <input type="text" x-model="statusModal.newNotes" class="form-input flex-1" placeholder="备注（可选）">
+                <button @click="addStatusLog()" class="btn btn-primary btn-sm">更新</button>
+              </div>
+            </div>
+          </template>
+        </div>
       </div>
     </div>
   </main>
@@ -285,46 +1293,354 @@ function workbench() {
   return {
     cases: {{ cases|tojson|safe }},
     isAdmin: {{ 'true' if user.role == 'admin' else 'false' }},
-    activeView: 'list',
+    activeView: '{{ initial_view|default("dashboard") }}',
     iframeSrc: '',
-    alertData: {renewal_period: [], expired: []},
+    alertData: {renewal_period: [], grace: [], expired: []},
+    pendingOrders: 0,
     monitorList: [],
     // 导入
     showImport: false, importFile: null, importMsg: '', importOk: false, importing: false,
     // 添加
     showAddForm: false,
+    showBatchEdit: false,
+    batchEditForm: {credit_code:'',contact_person:'',contact_phone:'',contact_address:'',contact_zip:'',email:'',applicant_name:'',applicant_address:'',agent_org:'',applicant_type:'',id_number:''},
     addForm: {registration_no:'',trademark_name:'',category:'',applicant_name:'',applicant_address:'',registration_date:'',expiry_date:'',goods:'',agent_org:'',notes:''},
     editing: {},
+    selectedMonitorIds: [],
+    batchMenuOpen: false,
+    monitorSearch: '',
+    monitorStatusFilter: 'active',
+    expandedMonitorGroups: {},
+    presetAgents: [
+      '吉林省博元天盛知识产权服务有限公司',
+      '吉林省智享卓凡知识产权服务有限公司',
+    ],
+    // 仪表盘
+    dashData: {total_cases:0,month_cases:0,draft_cases:0,confirmed_cases:0,renewal_active:0,renewal_expiring:0,renewal_grace:0,renewal_expired:0,total_fees:0,total_paid:0,unpaid:0,type_distribution:[],recent_cases:[]},
+    // 费用台账
+    feeData: {fees:[],total_amount:0,total_paid:0,unpaid:0,pending_review_amount:0,pending_review_count:0,reviewed_amount:0,reviewed_count:0},
+    feeFilter: '',
+    feeForm: {case_id:'',description:'',fee_type:'代理费',amount:0,paid:0,fee_date:'',notes:''},
+    showFeeForm: false,
+    // 操作日志
+    auditLog: [],
+    drawerOpen: false,
+    // 全局搜索
+    searchResults: {cases:[],monitors:[]},
+    // 客户总览（商标 CRM）
+    customerList: [],
+    customerSearch: '',
+    customerIndustry: '',
+    customerType: '',
+    customerStatus: '',
+    customerSort: 'recent',
+    customerView: 'card',
+    caseMoreId: null,
+    custMoreId: null,
+    feeMoreId: null,
+    auditMoreId: null,
+    monitorMoreId: null,
+    // 续展列开关：默认隐藏三列（addr/agent/notes），localStorage 持久化
+    renewalCols: {addr: false, agent: false, notes: false},
+    renewalColsOpen: false,
+    toastMsg: '',
+    toastTimer: null,
+    moreOpen: false,
+    // 生成文件弹窗
+    genGenerating: false,
+    // 案件状态时间线
+    statusModal: {open:false, caseId:null, caseNo:'', logs:[], newStatus:'已提交商标局', newNotes:''},
+    statusOptions: ['已提交商标局','已受理','初审公告','注册公告','已注册'],
+    // 案件列表：筛选 / 排序 / 分页
+    caseTypeFilter: '全部',
+    caseStatusFilter: '全部',
+    caseSortKey: '',
+    caseSortDir: 0,
+    casePage: 1,
+    PAGE_SIZE: 20,
+
+    get isEmbedView() {
+      return ['newCase','renewal','changeForm','transferForm','poaForm','classify','users','customerDetail','orders'].indexOf(this.activeView) !== -1;
+    },
+
+    get renewalExtraCount() {
+      return (this.renewalCols.addr ? 1 : 0) + (this.renewalCols.agent ? 1 : 0) + (this.renewalCols.notes ? 1 : 0);
+    },
+    get renewalColsCount() {
+      return 9 + this.renewalExtraCount;
+    },
+    get renewalTableWidth() {
+      return 990 + this.renewalExtraCount * 120;
+    },
+    get renewalOverflow() {
+      return this.renewalExtraCount > 0;
+    },
+
+    get filteredFees() {
+      var list = this.feeData.fees || [];
+      var f = this.feeFilter;
+      if (f === 'unpaid') return list.filter(function(x) { return !(x.paid > 0); });
+      if (f === 'paid') return list.filter(function(x) { return (x.paid || 0) > 0; });
+      if (f === 'pending') return list.filter(function(x) { return x.caliber === '待核定'; });
+      if (f === 'reviewed') return list.filter(function(x) { return x.caliber === '已核定'; });
+      return list;
+    },
+
+    get filteredFeeAmount() {
+      return this.filteredFees.reduce(function(s, x) { return s + (x.amount || 0); }, 0);
+    },
+
+    get filteredMonitors() {
+      var self = this;
+      var list = this.monitorList;
+      // 文本搜索
+      var q = this.monitorSearch.trim().toLowerCase();
+      if (q) {
+        list = list.filter(function(m) {
+          return (m.applicant_name||'').toLowerCase().indexOf(q)!==-1
+              || (m.registration_no||'').toLowerCase().indexOf(q)!==-1
+              || (m.trademark_name||'').toLowerCase().indexOf(q)!==-1;
+        });
+      }
+      // 状态筛选
+      var f = this.monitorStatusFilter;
+      if (f === 'discarded') {
+        list = list.filter(function(m) { return m.status === 'discarded'; });
+      } else if (f === 'active') {
+        list = list.filter(function(m) { return m.status === 'active'; });
+      } else if (f === 'renewal') {
+        var today = new Date().toISOString().slice(0,10);
+        var year = new Date(); year.setFullYear(year.getFullYear()+1);
+        var future = year.toISOString().slice(0,10);
+        list = list.filter(function(m) {
+          return m.status==='active' && m.expiry_date && m.expiry_date>=today && m.expiry_date<=future;
+        });
+      } else if (f === 'grace') {
+        var todayG = new Date().toISOString().slice(0,10);
+        var halfAgo = new Date(Date.now()-180*86400000).toISOString().slice(0,10);
+        list = list.filter(function(m) {
+          return m.status==='active' && m.expiry_date && m.expiry_date>=halfAgo && m.expiry_date<todayG;
+        });
+      } else if (f === 'expired') {
+        var halfAgo2 = new Date(Date.now()-180*86400000).toISOString().slice(0,10);
+        list = list.filter(function(m) {
+          return m.status==='active' && m.expiry_date && m.expiry_date<halfAgo2;
+        });
+      }
+      return list;
+    },
+
+    get groupedMonitorClients() {
+      var self = this;
+      var groups = {};
+      var today = new Date().toISOString().slice(0,10);
+      var year = new Date(); year.setFullYear(year.getFullYear()+1);
+      var future = year.toISOString().slice(0,10);
+      var halfAgo = new Date(Date.now()-180*86400000).toISOString().slice(0,10);
+
+      this.filteredMonitors.forEach(function(m) {
+        var key = (m.applicant_name||'').trim() || '__unfiled__';
+        if (!groups[key]) {
+          groups[key] = { name: key, items: [], total: 0, renewalCount: 0, graceCount: 0, expiredCount: 0, normalCount: 0, earliestExpiry: '' };
+        }
+        groups[key].items.push(m);
+        groups[key].total++;
+        if (m.status === 'active' && m.expiry_date && (!groups[key].earliestExpiry || m.expiry_date < groups[key].earliestExpiry)) {
+          groups[key].earliestExpiry = m.expiry_date;
+        }
+        if (m.status !== 'active') {
+          // discarded/converted 不统计在状态计数中
+        } else if (m.expiry_date && m.expiry_date < halfAgo) {
+          groups[key].expiredCount++;
+        } else if (m.expiry_date && m.expiry_date < today) {
+          groups[key].graceCount++;
+        } else if (m.expiry_date && m.expiry_date <= future) {
+          groups[key].renewalCount++;
+        } else {
+          groups[key].normalCount++;
+        }
+      });
+
+      var result = Object.values(groups);
+      result.sort(function(a,b) {
+        if (a.name === '__unfiled__') return 1;
+        if (b.name === '__unfiled__') return -1;
+        return a.name.localeCompare(b.name, 'zh-Hans-CN');
+      });
+      return result;
+    },
+
+    get clientCount() {
+      return this.groupedMonitorClients.length;
+    },
+
+    get industryOptions() {
+      var seen = {};
+      this.customerList.forEach(function(c) {
+        var ind = (c.industry || '').trim();
+        if (ind) seen[ind] = 1;
+      });
+      return Object.keys(seen).sort();
+    },
+
+    get filteredCustomers() {
+      var self = this;
+      var q = self.customerSearch.trim().toLowerCase();
+      var list = self.customerList.filter(function(c) {
+        if (q) {
+          var hit = (c.name||'').toLowerCase().indexOf(q)!==-1
+                 || (c.credit_code||'').toLowerCase().indexOf(q)!==-1
+                 || (c.contact_person||'').toLowerCase().indexOf(q)!==-1
+                 || (c.contact_phone||'').toLowerCase().indexOf(q)!==-1;
+          if (!hit) return false;
+        }
+        if (self.customerIndustry && (c.industry||'').trim() !== self.customerIndustry) return false;
+        if (self.customerType) {
+          var isEnt = self._isEnterprise(c);
+          if (self.customerType === '企业' && !isEnt) return false;
+          if (self.customerType === '个人' && isEnt) return false;
+        }
+        if (self.customerStatus === 'has' && !(c.trademark_count > 0)) return false;
+        if (self.customerStatus === 'none' && c.trademark_count > 0) return false;
+        if (self.customerStatus === 'urgent' && !((c.renewal_urgent_count || 0) > 0)) return false;
+        return true;
+      });
+      var sort = self.customerSort;
+      list.sort(function(a, b) {
+        if (sort === 'name') {
+          return String(a.name||'').localeCompare(String(b.name||''), 'zh');
+        }
+        if (sort === 'trademarks') {
+          var d = (b.trademark_count||0) - (a.trademark_count||0);
+          return d !== 0 ? d : String(a.name||'').localeCompare(String(b.name||''), 'zh');
+        }
+        if (sort === 'expiry') {
+          var ea = a.earliest_due_date || '9999-12-31';
+          var eb = b.earliest_due_date || '9999-12-31';
+          if (ea !== eb) return ea < eb ? -1 : 1;
+          return String(a.name||'').localeCompare(String(b.name||''), 'zh');
+        }
+        var ca = a.created_at || '';
+        var cb = b.created_at || '';
+        if (ca !== cb) return ca < cb ? 1 : -1;
+        return String(a.name||'').localeCompare(String(b.name||''), 'zh');
+      });
+      return list;
+    },
+
+    _isEnterprise(c) {
+      var t = (c.applicant_type || '').trim();
+      if (t === '企业') return true;
+      if (t === '个人') return false;
+      var n = c.name || '';
+      return /(公司|集团|大学|学院|学校|医院|中心|研究院|研究所|事务所|合作社|厂|店|商行|工作室|协会|基金会|商会|酒店|宾馆|超市|商场)/.test(n);
+    },
+
+    clearCustomerFilters() {
+      this.customerSearch = '';
+      this.customerIndustry = '';
+      this.customerType = '';
+      this.customerStatus = '';
+    },
+
+    clearMonitorFilters() {
+      this.monitorSearch = '';
+    },
+
+    get customerStats() {
+      var total = this.customerList.length;
+      var trademarks = 0, urgent = 0, unpaid = 0;
+      this.customerList.forEach(function(c) {
+        trademarks += c.trademark_count || 0;
+        urgent += (c.renewal_urgent_count || 0) > 0 ? 1 : 0;
+        unpaid += c.unpaid_amount || 0;
+      });
+      return { total: total, trademarks: trademarks, urgent: urgent, unpaid: unpaid };
+    },
 
     init() {
+      try {
+        var savedCols = localStorage.getItem('tm_renewal_cols');
+        if (savedCols) this.renewalCols = Object.assign({addr: false, agent: false, notes: false}, JSON.parse(savedCols));
+      } catch (e) {}
+      this.loadCustomers();
+      this.loadDashboard();
+      this.loadFees();
       this.loadAlerts();
+      this.loadPendingOrders();
+      this.refreshCases();
+      if (this.activeView === 'alerts') this.loadMonitor();
+      else if (this.activeView === 'audit') this.loadAuditLog();
+      else if (this.activeView === 'users') this.iframeSrc = '/trademark/admin/users?embed=1';
+    },
+
+    viewPaths: {
+      customers: '/trademark/customers',
+      dashboard: '/trademark/dashboard',
+      list: '/trademark/cases',
+      fees: '/trademark/fees',
+      alerts: '/trademark/renewals',
+      audit: '/trademark/logs',
+      users: '/trademark/users'
+    },
+
+    syncUrl(view) {
+      var path = this.viewPaths[view];
+      if (!path) return;
+      if (window.location.pathname !== path) {
+        history.replaceState(null, '', path);
+      }
     },
 
     switchView(view) {
       this.activeView = view;
-      if (view === 'newCase') {
-        this.iframeSrc = '/trademark/case/new?embed=1';
+      this.drawerOpen = false;
+      this.syncUrl(view);
+      if (view === 'customers') {
+        this.loadCustomers();
+      } else if (view === 'newCase') {
+        this.iframeSrc = '/trademark/classify?embed=1';
       } else if (view === 'renewal') {
         this.iframeSrc = '/trademark/renewal/new?embed=1';
+      } else if (view === 'changeForm') {
+        this.iframeSrc = '/trademark/change/new?embed=1';
+      } else if (view === 'transferForm') {
+        this.iframeSrc = '/trademark/transfer/new?embed=1';
+      } else if (view === 'poaForm') {
+        this.iframeSrc = '/trademark/poa?embed=1';
       } else if (view === 'classify') {
-        this.iframeSrc = '/trademark/classify?embed=1';
+        this.iframeSrc = '/trademark/goods-browser?embed=1';
       } else if (view === 'users') {
         this.iframeSrc = '/trademark/admin/users?embed=1';
+      } else if (view === 'orders') {
+        this.iframeSrc = '/trademark/orders?embed=1';
+        this.loadPendingOrders();
       } else if (view === 'alerts') {
         this.loadAlerts();
         this.loadMonitor();
       } else if (view === 'list') {
         this.refreshCases();
+      } else if (view === 'dashboard') {
+        this.loadDashboard();
+      } else if (view === 'fees') {
+        this.loadFees();
+      } else if (view === 'audit') {
+        this.loadAuditLog();
       }
     },
 
     onIframeLoad() {
       var self = this;
       try {
-        document.getElementById('wbIframe').contentWindow.addEventListener('message', function(e) {
+        window.addEventListener('message', function(e) {
+          if (e.origin !== window.location.origin) return;
           if (e.data === 'case-saved') {
             self.refreshCases();
             self.loadAlerts();
+            self.loadPendingOrders();
+          }
+          if (e.data === 'orders-updated') {
+            self.loadPendingOrders();
           }
         });
       } catch(e) {}
@@ -334,7 +1650,7 @@ function workbench() {
       if (!this.editing[id]) this.editing[id] = {};
       this.editing[id][field] = true;
       var self = this;
-      this.(function() {
+      this.$nextTick(function() {
         var el = document.getElementById('edit-'+field+'-'+id);
         if (el) el.focus();
       });
@@ -358,14 +1674,308 @@ function workbench() {
       if (r.ok) this.cases = await r.json();
     },
 
+    statusLabel(s) {
+      var v = (s || '').trim();
+      if (!v || v === 'draft') return '草稿';
+      if (v === 'submitted') return '已提交';
+      if (v === 'confirmed') return '已确认';
+      if (v === 'registered' || v === '已注册') return '已注册';
+      return v;
+    },
+
+    statusCls(s) {
+      var l = this.statusLabel(s);
+      if (l === '已提交' || l === '已确认' || l === '已提交商标局') return 'st-blue';
+      if (l === '已受理' || l === '初审公告' || l === '注册公告' || l === '审查中') return 'st-gold';
+      if (l === '已注册') return 'st-green';
+      return 'st-gray';
+    },
+
+    statusOrder(s) {
+      var order = ['草稿','已提交','已确认','已提交商标局','已受理','初审公告','注册公告','审查中','已注册'];
+      var i = order.indexOf(this.statusLabel(s));
+      return i === -1 ? 99 : i;
+    },
+
+    get filteredCases() {
+      var self = this;
+      var list = this.cases.slice();
+      if (this.caseTypeFilter !== '全部') {
+        list = list.filter(function(c) { return (c.case_type||'new') === self.caseTypeFilter; });
+      }
+      if (this.caseStatusFilter !== '全部') {
+        list = list.filter(function(c) { return self.statusLabel(c.status) === self.caseStatusFilter; });
+      }
+      var key = this.caseSortKey, dir = this.caseSortDir;
+      if (key && dir) {
+        list.sort(function(a, b) {
+          var d = 0;
+          if (key === 'case_no') {
+            var x = String(a.case_no || ''), y = String(b.case_no || '');
+            d = x < y ? -1 : (x > y ? 1 : 0);
+          } else if (key === 'status') {
+            d = self.statusOrder(a.status) - self.statusOrder(b.status);
+          } else if (key === 'item_count') {
+            d = (Number(a.item_count) || 0) - (Number(b.item_count) || 0);
+          }
+          return dir === 2 ? -d : d;
+        });
+      }
+      return list;
+    },
+
+    get casePageCount() {
+      return Math.max(1, Math.ceil(this.filteredCases.length / this.PAGE_SIZE));
+    },
+
+    get caseSafePage() {
+      return Math.min(Math.max(1, this.casePage), this.casePageCount);
+    },
+
+    get pagedCases() {
+      var p = this.caseSafePage;
+      return this.filteredCases.slice((p - 1) * this.PAGE_SIZE, p * this.PAGE_SIZE);
+    },
+
+    sortCases(key) {
+      if (this.caseSortKey === key) {
+        this.caseSortDir = this.caseSortDir === 1 ? 2 : 1;
+      } else {
+        this.caseSortKey = key;
+        this.caseSortDir = 1;
+      }
+      this.casePage = 1;
+    },
+
+    clearCaseFilter() {
+      this.caseTypeFilter = '全部';
+      this.caseStatusFilter = '全部';
+      this.casePage = 1;
+    },
+    goList(type, status) {
+      this.activeView = 'list';
+      if (type) this.caseTypeFilter = type; else this.caseTypeFilter = '全部';
+      if (status) this.caseStatusFilter = status; else this.caseStatusFilter = '全部';
+      this.casePage = 1;
+    },
+
+    prevCasePage() {
+      if (this.caseSafePage > 1) this.casePage = this.caseSafePage - 1;
+    },
+
+    nextCasePage() {
+      if (this.caseSafePage < this.casePageCount) this.casePage = this.caseSafePage + 1;
+    },
+
+    async loadCustomers() {
+      var r = await fetch('/trademark/api/customers');
+      if (r.ok) this.customerList = await r.json();
+    },
+
+    openCustomer(id) {
+      this.iframeSrc = '/trademark/customer/'+id+'?embed=1';
+      this.activeView = 'customerDetail';
+    },
+
+    maskId(text) {
+      if (!text) return '';
+      return String(text).replace(/\d{18}/g, function(d) {
+        return d.slice(0,4) + '****' + d.slice(-4);
+      });
+    },
+
+    maskApplicant(c) {
+      var name = c && c.applicant_name ? c.applicant_name : '';
+      var t = c && c.applicant_type ? c.applicant_type : '';
+      if (!t && c && c.id) {
+        var hit = (this.cases || []).find(function(x){ return x.id === c.id; });
+        if (hit) t = hit.applicant_type || '';
+      }
+      if (t === '个人' || t === '自然人') return this.maskId(name);
+      return name;
+    },
+
+    creditDisplay(c) {
+      var raw = c.credit_code || c.id_number || '';
+      var m = (c.name || '').match(/[（(](\d{18})[）)]/);
+      if (raw && m && m[1] === raw) return this.maskId(raw);
+      return raw;
+    },
+
     async loadAlerts() {
       var r = await fetch('/trademark/api/renewal-alerts');
       if (r.ok) this.alertData = await r.json();
     },
 
+    async loadPendingOrders() {
+      try {
+        var r = await fetch('/trademark/api/orders/pending-count');
+        if (r.ok) {
+          var d = await r.json();
+          this.pendingOrders = d.count || 0;
+        }
+      } catch (e) {}
+    },
+
     async loadMonitor() {
       var r = await fetch('/trademark/api/renewal-monitor');
-      if (r.ok) this.monitorList = await r.json();
+      if (r.ok) {
+        this.monitorList = await r.json();
+        this.initGroupExpand();
+      }
+    },
+
+    initGroupExpand() {
+      var self = this;
+      var map = {};
+      this.groupedMonitorClients.forEach(function(g) {
+        map[g.name] = g.items.length <= 3;
+      });
+      this.expandedMonitorGroups = map;
+    },
+
+    toggleGroup(name) {
+      var cur = this.expandedMonitorGroups[name];
+      this.expandedMonitorGroups[name] = cur === undefined ? true : !cur;
+    },
+
+    isGroupExpanded(name) {
+      return this.expandedMonitorGroups[name] === true;
+    },
+
+    expandAllGroups() {
+      var self = this;
+      var map = {};
+      this.groupedMonitorClients.forEach(function(g) { map[g.name] = true; });
+      this.expandedMonitorGroups = map;
+    },
+
+    collapseAllGroups() {
+      this.expandedMonitorGroups = {};
+    },
+
+    toggleRenewalCol(col) {
+      this.renewalCols[col] = !this.renewalCols[col];
+      try {
+        localStorage.setItem('tm_renewal_cols', JSON.stringify(this.renewalCols));
+      } catch (e) {}
+    },
+
+    toggleGroupAll(groupName, event) {
+      var self = this;
+      var group = this.groupedMonitorClients.find(function(g) { return g.name === groupName; });
+      if (!group) return;
+      var ids = group.items.map(function(m) { return m.id; });
+      if (event.target.checked) {
+        ids.forEach(function(id) {
+          if (self.selectedMonitorIds.indexOf(id) === -1) self.selectedMonitorIds.push(id);
+        });
+      } else {
+        this.selectedMonitorIds = this.selectedMonitorIds.filter(function(id) { return ids.indexOf(id) === -1; });
+      }
+    },
+
+    isGroupAllSelected(groupName) {
+      var group = this.groupedMonitorClients.find(function(g) { return g.name === groupName; });
+      if (!group || group.items.length === 0) return false;
+      var self = this;
+      return group.items.every(function(m) { return self.selectedMonitorIds.indexOf(m.id) !== -1; });
+    },
+
+    // ─── 仪表盘 ───
+    async loadDashboard() {
+      var r = await fetch('/trademark/api/dashboard');
+      if (r.ok) this.dashData = await r.json();
+    },
+
+    // ─── 全局搜索 ───
+    async globalSearch() {
+      var q = this.searchQ || '';
+      if (q.trim().length < 1) { this.searchResults = {cases:[],monitors:[]}; this.searchOpen = false; return; }
+      var r = await fetch('/trademark/api/search?q='+encodeURIComponent(q));
+      if (r.ok) {
+        this.searchResults = await r.json();
+        this.searchOpen = (this.searchResults.cases||[]).length > 0 || (this.searchResults.monitors||[]).length > 0;
+      }
+    },
+
+    // ─── 费用台账 ───
+    setFeeFilter(k) {
+      this.feeFilter = this.feeFilter === k ? '' : k;
+    },
+    clearFeeFilter() {
+      this.feeFilter = '';
+    },
+    feeCaliberCount(caliber) {
+      return (this.feeData.fees || []).filter(function(x) { return x.caliber === caliber; }).length;
+    },
+    isFeeVoid(f) {
+      return f.caliber === '已作废' || ((f.amount || 0) === 0 && !f.case_id);
+    },
+    feeFilterText() {
+      var labels = {unpaid:'全部未收', paid:'有已收', pending:'待核定', reviewed:'已核定'};
+      var n = this.filteredFees.length;
+      var amt = this.filteredFeeAmount.toLocaleString();
+      return '当前：' + (labels[this.feeFilter] || '全部') + ' · ' + n + ' 笔 · ¥' + amt;
+    },
+    goAlerts(filter) {
+      this.monitorStatusFilter = filter;
+      this.switchView('alerts');
+    },
+
+    async loadFees() {
+      this.showFeeForm = false;
+      var r = await fetch('/trademark/api/fees/summary');
+      if (r.ok) this.feeData = await r.json();
+    },
+    async addFee() {
+      if (!this.feeForm.description) return;
+      var caseId = this.feeForm.case_id || '';
+      var url = '/trademark/api/case/'+(caseId||0)+'/fees';
+      var r = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(this.feeForm)});
+      if (r.ok) {
+        this.feeForm = {case_id:'',description:'',fee_type:'代理费',amount:0,paid:0,fee_date:'',notes:''};
+        this.showFeeForm = false;
+        this.loadFees();
+      }
+    },
+    async deleteFee(id) {
+      if (!confirm('确定删除这笔费用？')) return;
+      await fetch('/trademark/api/fees/'+id, {method:'DELETE'});
+      this.loadFees();
+    },
+
+    // ─── 操作日志 ───
+    async loadAuditLog() {
+      var r = await fetch('/trademark/api/audit-log');
+      if (r.ok) this.auditLog = await r.json();
+    },
+
+    // ─── 案件导航 ───
+    openCase(id) { window.open('/trademark/case/'+id, '_self'); },
+
+    // ─── 案件状态时间线 ───
+    statusColor(s) {
+      var map = {'已提交商标局':'#2563EB','已受理':'var(--info)','初审公告':'#F59E0B','注册公告':'#8B5CF6','已注册':'var(--green)'};
+      return map[s] || '#4B5563';
+    },
+    async openStatusModal(c) {
+      this.statusModal = {open:true, caseId:c.id, caseNo:c.case_no, logs:[], newStatus:'已提交商标局', newNotes:''};
+      var r = await fetch('/trademark/api/case/'+c.id+'/status-log');
+      if (r.ok) this.statusModal.logs = await r.json();
+    },
+    async addStatusLog() {
+      if (!this.statusModal.newStatus) return;
+      var r = await fetch('/trademark/api/case/'+this.statusModal.caseId+'/status-log', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({status: this.statusModal.newStatus, notes: this.statusModal.newNotes})
+      });
+      if (r.ok) {
+        var id = this.statusModal.caseId;
+        this.statusModal.newNotes = '';
+        this.openStatusModal({id: id, case_no: this.statusModal.caseNo});
+        this.refreshCases();
+      }
     },
 
     async deleteCase(id) {
@@ -374,25 +1984,133 @@ function workbench() {
       this.cases = this.cases.filter(c => c.id !== id);
     },
 
+    // 案件列表「⋯」下拉：桌面用 fixed 定位避免被表格容器裁切；移动卡片为行内展开
+    toggleCaseMore(c, ev) {
+      ev.stopPropagation();
+      if (this.caseMoreId === c.id) { this.caseMoreId = null; return; }
+      var btn = ev.currentTarget;
+      var wrap = btn.closest ? btn.closest('.case-more-wrap') : null;
+      var menu = wrap ? wrap.querySelector('.case-more-menu') : null;
+      if (menu) {
+        var r = btn.getBoundingClientRect();
+        var w = menu.offsetWidth || 168;
+        var h = menu.offsetHeight || 234;
+        var gap = 4;
+        var top = r.bottom + gap;
+        if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - gap - h);
+        var left = Math.min(r.right - w, window.innerWidth - w - 8);
+        left = Math.max(8, left);
+        menu.style.top = top + 'px';
+        menu.style.left = left + 'px';
+      }
+      this.caseMoreId = c.id;
+    },
+
+    // 五表「⋯」下拉：fixed 定位，避免被 table-wrap 裁切；空间不足时向上翻
+    toggleOps(kind, id, ev) {
+      ev.stopPropagation();
+      var prop = {cust:'custMoreId', fee:'feeMoreId', audit:'auditMoreId', monitor:'monitorMoreId'}[kind];
+      if (!prop) return;
+      if (this[prop] === id) { this[prop] = null; return; }
+      var btn = ev.currentTarget;
+      var wrap = btn.closest('.row-ops');
+      var menu = wrap ? wrap.querySelector('.ops-menu') : null;
+      this[prop] = id;
+      if (menu) {
+        var r = btn.getBoundingClientRect();
+        var w = menu.offsetWidth || 168;
+        var h = menu.offsetHeight || 96;
+        var gap = 4;
+        var top = r.bottom + gap;
+        if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - gap - h);
+        var left = Math.min(r.right - w, window.innerWidth - w - 8);
+        left = Math.max(8, left);
+        menu.style.top = top + 'px';
+        menu.style.left = left + 'px';
+      }
+    },
+
+    copyText(text, label) {
+      var done = () => {
+        this.toastMsg = (label || '内容') + ' 已复制';
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { this.toastMsg = ''; }, 1800);
+      };
+      if (!text) {
+        this.toastMsg = '没有可复制的' + (label || '内容');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { this.toastMsg = ''; }, 1800);
+        return;
+      }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(() => this._copyFallback(text, done));
+      } else {
+        this._copyFallback(text, done);
+      }
+    },
+
+    _copyFallback(text, done) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { this.toastMsg = '复制失败，请手动选择文本'; }
+      document.body.removeChild(ta);
+    },
+
     // 续展监控操作
     rowClass(m) {
-      if (m.status === 'discarded') return 'row-discarded';
+      if (m.status !== 'active') return 'row-discarded';
       if (!m.expiry_date) return '';
       var today = new Date().toISOString().slice(0,10);
-      if (m.expiry_date < today) return 'row-expired';
+      var halfAgo = new Date(Date.now()-180*86400000).toISOString().slice(0,10);
+      if (m.expiry_date < halfAgo) return 'row-expired';
+      if (m.expiry_date < today) return 'row-grace';
       var oneYear = new Date(Date.now()+365*86400000).toISOString().slice(0,10);
       if (m.expiry_date <= oneYear) return 'row-renewal';
       return '';
     },
 
     expiryClass(m) {
-      if (m.status === 'discarded') return '';
+      if (m.status !== 'active') return '';
       if (!m.expiry_date) return '';
       var today = new Date().toISOString().slice(0,10);
-      if (m.expiry_date < today) return 'text-red font-bold';
+      var halfAgo = new Date(Date.now()-180*86400000).toISOString().slice(0,10);
+      if (m.expiry_date < halfAgo) return 'text-red font-bold';
+      if (m.expiry_date < today) return 'text-orange font-bold';
       var oneYear = new Date(Date.now()+365*86400000).toISOString().slice(0,10);
       if (m.expiry_date <= oneYear) return 'text-orange font-bold';
       return '';
+    },
+
+    expiryCountText(m) {
+      if (m.status !== 'active' || !m.expiry_date) return '';
+      var today = new Date(); today.setHours(0,0,0,0);
+      var exp = new Date(m.expiry_date); exp.setHours(0,0,0,0);
+      var diff = Math.round((exp - today) / 86400000);
+      var halfAgo = new Date(Date.now()-180*86400000).toISOString().slice(0,10);
+      if (m.expiry_date < halfAgo) return '已失效 ' + Math.abs(diff) + ' 天';
+      if (diff < 0) return '宽展期 · 超 ' + Math.abs(diff) + ' 天';
+      if (diff === 0) return '今日到期';
+      return '剩 ' + diff + ' 天';
+    },
+
+    expiryCountClass(m) {
+      if (m.status !== 'active' || !m.expiry_date) return '';
+      var today = new Date().toISOString().slice(0,10);
+      var halfAgo = new Date(Date.now()-180*86400000).toISOString().slice(0,10);
+      if (m.expiry_date < halfAgo) return 'exp-badge exp-badge-red';
+      if (m.expiry_date < today) return 'exp-badge exp-badge-orange';
+      return 'exp-badge exp-badge-gold';
+    },
+
+    groupExpiryText(g) {
+      return this.expiryCountText({ status: 'active', expiry_date: g.earliestExpiry });
+    },
+
+    groupExpiryClass(g) {
+      return this.expiryCountClass({ status: 'active', expiry_date: g.earliestExpiry });
     },
 
     handleImportFile(e) {
@@ -466,9 +2184,184 @@ function workbench() {
       await fetch('/trademark/api/renewal-monitor/'+id, {method:'DELETE'});
       this.monitorList = this.monitorList.filter(m => m.id !== id);
       this.loadAlerts();
+    },
+
+    async generateMonitor(m) {
+      this.genGenerating = true;
+      var r = await fetch('/trademark/api/renewal-monitor/'+m.id+'/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({})
+      });
+      if (r.ok) {
+        var blob = await r.blob();
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = (m.registration_no||'export')+'_续展文件.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } else {
+        var d = await r.json().catch(function(){ return {error:'未知错误'}; });
+        alert(d.error||'文件生成失败');
+      }
+      this.genGenerating = false;
+    },
+
+    async toCase(m) {
+      if (!confirm('将监控条目「'+(m.trademark_name||m.registration_no)+'」转为续展案件？\n申请人、注册号、类别将自动带入，可在表单中补全后生成文件。')) return;
+      var r = await fetch('/trademark/api/renewal-monitor/'+m.id+'/to-case', {method:'POST'});
+      var d = await r.json().catch(function(){ return {ok:false, error:'未知错误'}; });
+      if (d.ok) {
+        if (d.existed) alert('该监控条目已转过案件，将打开已有案件。');
+        this.iframeSrc = '/trademark/renewal/'+d.id+'?embed=1';
+        this.activeView = 'renewal';
+      } else {
+        alert(d.error||'转换失败');
+      }
+    },
+
+    toggleAllMonitors(event) {
+      if (event.target.checked) {
+        this.selectedMonitorIds = this.filteredMonitors.filter(function(m){return m.status!=='discarded'}).map(function(m){return m.id});
+      } else {
+        this.selectedMonitorIds = [];
+      }
+    },
+
+    async batchToCase() {
+      var ids = this.selectedMonitorIds;
+      if (ids.length===0) return;
+      if (!confirm('将选中的 '+ids.length+' 个监控条目批量转为续展案件？')) return;
+      var r = await fetch('/trademark/api/renewal-monitor/batch-to-case', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ids: ids})
+      });
+      var d = await r.json().catch(function(){ return {ok:false, error:'请求失败'}; });
+      if (d.ok) {
+        var created=0, existed=0, failed=0;
+        d.results.forEach(function(r){ if(r.ok&&r.existed) existed++; else if(r.ok) created++; else failed++; });
+        var msg = '转换完成：新增 '+created+' 个案件';
+        if (existed>0) msg += '，'+existed+' 个已存在';
+        if (failed>0) msg += '，'+failed+' 个失败';
+        alert(msg);
+        this.selectedMonitorIds = [];
+        this.loadAlerts();
+        this.loadMonitor();
+      } else {
+        alert(d.error||'批量转换失败');
+      }
+    },
+
+    async batchGenerate() {
+      var ids = this.selectedMonitorIds;
+      if (ids.length===0) return;
+      if (!confirm('将为选中的 '+ids.length+' 个监控条目生成续展文件并打包下载。\n\n每个商标的申请文件将放入各自子文件夹。')) return;
+      this.genGenerating = true;
+      try {
+        var r = await fetch('/trademark/api/renewal-monitor/batch-generate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ids: ids})
+        });
+        if (r.ok) {
+          var blob = await r.blob();
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = '续展文件_批量'+ids.length+'件.zip';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        } else {
+          var d = await r.json().catch(function(){ return {error:'未知错误'}; });
+          alert(d.error||'批量生成失败');
+        }
+      } catch(e) {
+        alert('请求失败: '+e.message);
+      }
+      this.genGenerating = false;
+    },
+
+    resetBatchEditForm() {
+      this.batchEditForm = {credit_code:'',contact_person:'',contact_phone:'',contact_address:'',contact_zip:'',email:'',applicant_name:'',applicant_address:'',agent_org:'',applicant_type:'',id_number:''};
+    },
+
+    async batchUpdateMonitor() {
+      var ids = this.selectedMonitorIds;
+      if (ids.length===0) return;
+
+      // 收集非空字段
+      var fields = {};
+      for (var k in this.batchEditForm) {
+        if (this.batchEditForm[k] && this.batchEditForm[k].trim()) {
+          fields[k] = this.batchEditForm[k].trim();
+        }
+      }
+      if (Object.keys(fields).length===0) {
+        alert('请至少填写一个字段'); return;
+      }
+
+      var fieldNames = Object.keys(fields).map(function(k){
+        var map = {credit_code:'信用代码',contact_person:'联系人',contact_phone:'电话',contact_address:'地址',contact_zip:'邮编',email:'邮箱',applicant_name:'申请人',applicant_address:'申请人地址',agent_org:'代理机构'};
+        return map[k]||k;
+      }).join('、');
+
+      if (!confirm('将以下信息应用到选中的 '+ids.length+' 条记录：\n\n'+fieldNames+'\n\n留空字段不会被更新。')) return;
+
+      var r = await fetch('/trademark/api/renewal-monitor/batch-update', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ids: ids, fields: fields})
+      });
+      var d = await r.json().catch(function(){ return {ok:false, error:'请求失败'}; });
+      if (d.ok) {
+        alert('已更新 '+d.updated+' 条记录');
+        this.showBatchEdit = false;
+        this.resetBatchEditForm();
+        this.loadMonitor();
+      } else {
+        alert(d.error||'批量更新失败');
+      }
+    },
+
+    async batchDeleteMonitors() {
+      var ids = this.selectedMonitorIds;
+      if (ids.length===0) return;
+      if (!confirm('确定删除选中的 '+ids.length+' 条续展监控记录吗？此操作不可撤销。')) return;
+      var r = await fetch('/trademark/api/renewal-monitor/batch-delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ids: ids})
+      });
+      var d = await r.json().catch(function(){ return {ok:false, error:'请求失败'}; });
+      if (d.ok) {
+        this.monitorList = this.monitorList.filter(function(m){ return ids.indexOf(m.id)===-1; });
+        this.selectedMonitorIds = [];
+        this.loadAlerts();
+      } else {
+        alert(d.error||'批量删除失败');
+      }
     }
   };
 }
 </script>
+<nav class="wb-bottom-tab">
+  <button :class="activeView==='dashboard'?'on':''" @click="switchView('dashboard')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>首页</span></button>
+  <button :class="activeView==='list'?'on':''" @click="switchView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>案件</span></button>
+  <button :class="activeView==='customers'?'on':''" @click="switchView('customers')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>客户</span></button>
+  <button :class="moreOpen?'on':''" @click="moreOpen=!moreOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>更多</span></button>
+</nav>
+<div class="more-sheet" x-show="moreOpen" x-cloak @click.outside="moreOpen=false">
+  <button @click="switchView('users'); moreOpen=false">用户管理</button>
+  <button @click="switchView('audit'); moreOpen=false">操作日志</button>
+  <button @click="switchView('classify'); moreOpen=false">商品分类表</button>
+  <a href="/trademark/logout">退出</a>
+</div>
+<div class="op-toast" x-show="toastMsg" x-cloak x-text="toastMsg"></div>
 </body>
 </html>

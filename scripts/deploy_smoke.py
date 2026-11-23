@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+部署后冒烟验收脚本（纯标准库：urllib / sqlite3 / subprocess / glob / json）。
+不依赖 requests、Playwright 或任何第三方包。
+
+【凭据说明】本文件内置的默认账号密码为【既有已知公开测试凭据】：
+  admin=beyondream / beyondream
+  client=13147656417 / Luo@1987716
+生产环境请通过环境变量 TM_ADMIN_PASS / TM_CLIENT_PASS
+或命令行参数 --admin-pass / --client-pass 覆盖，避免使用默认测试口令。
+"""
+import sys, os, json, glob, sqlite3, subprocess, argparse
+import urllib.request
+import urllib.error
+import http.cookiejar
+
+BASE = "http://127.0.0.1:5055/trademark"
+DB = "/opt/trademark-web/trademark.db"
+BACKUP_GLOB = "/var/backups/databases/5055-trademark_*.db.enc"
+EXPECTED_FP = "23|14|24|34400.0|146"
+
+RESULTS = []
+
+
+def add(name, ok, detail):
+    RESULTS.append((name, bool(ok), detail))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # 不跟随跳转，直接暴露 3xx 原始码
+
+
+class _AnyHTTPPolicy(http.cookiejar.DefaultCookiePolicy):
+    # 服务端 Set-Cookie 带 Secure，而本脚本走 http://127.0.0.1:5055
+    # 冒烟是环回内网自测，允许 Secure cookie 在 http 下发
+    def return_ok_secure(self, cookie, request):
+        return True
+
+
+def make_opener():
+    cj = http.cookiejar.CookieJar(policy=_AnyHTTPPolicy())
+    return urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(cj), NoRedirect())
+
+
+def req(opener, method, url, data=None):
+    headers = {}
+    body = None
+    if data is not None:
+        body = json.dumps(data).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    r = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        resp = opener.open(r, timeout=15)
+        return resp.getcode(), resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    except Exception as e:  # 连接失败等
+        return -1, str(e).encode()
+
+
+def login(opener, user, pwd):
+    return req(opener, "POST", BASE + "/login",
+               {"username": user, "password": pwd})
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--admin-pass", default=os.environ.get("TM_ADMIN_PASS", "beyondream"))
+    ap.add_argument("--client-pass", default=os.environ.get("TM_CLIENT_PASS", "Luo@1987716"))
+    args = ap.parse_args()
+
+    # 1) 服务状态
+    try:
+        active = subprocess.run(["systemctl", "is-active", "trademark-web"],
+                                capture_output=True, text=True).stdout.strip()
+    except Exception as e:
+        active = "ERR:%s" % e
+    add("service_active", active == "active", active)
+
+    # 2) admin 登录 + 6 路由
+    op = make_opener()
+    code, _ = login(op, "beyondream", args.admin_pass)
+    add("admin_login", code == 200, code)
+    for route in ["/", "/cases", "/admin/users", "/poa", "/classify", "/goods-browser"]:
+        c, _ = req(op, "GET", BASE + route)
+        add("GET " + route, c == 200, c)
+
+    # 3) 客户鉴权矩阵抽查：客户访问他人案件编辑 → 302
+    op2 = make_opener()
+    login(op2, "13147656417", args.client_pass)
+    c, _ = req(op2, "GET", BASE + "/case/87/edit")
+    add("customer_case87_edit_302", c == 302, c)
+
+    # 4) 数据指纹
+    try:
+        conn = sqlite3.connect(DB)
+        row = conn.execute(
+            "SELECT (SELECT COUNT(*) FROM cases),"
+            "(SELECT COUNT(*) FROM customers),"
+            "(SELECT COUNT(*) FROM fees),"
+            "(SELECT SUM(amount) FROM fees),"
+            "(SELECT COUNT(*) FROM audit_log)").fetchone()
+        fp = "%s|%s|%s|%s|%s" % row
+        add("fingerprint", fp == EXPECTED_FP, fp)
+        # 5) 完整性
+        ic = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        add("integrity_check", ic == "ok", ic)
+        conn.close()
+    except Exception as e:
+        add("fingerprint", False, "ERR:%s" % e)
+        add("integrity_check", False, "ERR:%s" % e)
+
+    # 6) 安全网份数 >= 3
+    n = len(glob.glob(BACKUP_GLOB))
+    add("safe_backup_count>=3", n >= 3, n)
+
+    # 7) 明文库副本数 == 1（仅 trademark.db 本身）
+    cands = glob.glob("/opt/trademark-web/*.db") + glob.glob("/tmp/*.db*")
+    plain = sorted(p for p in cands
+                   if os.path.isfile(p)
+                   and not p.endswith(".enc")
+                   and "systemd-private" not in p)
+    add("plaintext_db_copies==1", len(plain) == 1, plain)
+
+    # 输出 PASS/FAIL 表
+    print("=" * 64)
+    print("%-6s %-28s %s" % ("RESULT", "CHECK", "DETAIL"))
+    print("-" * 64)
+    failed = 0
+    for name, ok, detail in RESULTS:
+        tag = "PASS" if ok else "FAIL"
+        if not ok:
+            failed += 1
+        print("%-6s %-28s %s" % (tag, name, detail))
+    print("-" * 64)
+    print("TOTAL=%d  PASS=%d  FAIL=%d" %
+          (len(RESULTS), len(RESULTS) - failed, failed))
+    print("OVERALL=" + ("PASS" if failed == 0 else "FAIL"))
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

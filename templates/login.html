@@ -3,28 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>登录 — 商标上报工具</title>
+<title>登录 · 天盛知合</title>
+
 <script src="/trademark/static/js/alpine.min.js" defer></script>
 <link rel="stylesheet" href="/trademark/static/css/style.css">
 <style>
-.login-bg { background: linear-gradient(135deg, #f0f2f5 0%, #e8ecf1 50%, #dce3ea 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; }
-.login-card { width:100%; max-width:420px; background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.08); overflow:hidden; }
-.login-header { background:linear-gradient(135deg, #0f172a, #1e3a5f); padding:2rem 2rem 1.5rem; text-align:center; }
-.login-header h1 { color:#fff; font-size:1.5rem; margin-bottom:0.25rem; }
-.login-header .company { color:var(--gold-light); font-size:0.85rem; }
+.login-bg { background:linear-gradient(180deg, #f4f7fb 0%, #eef2f8 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px; box-sizing:border-box; }
+.login-card { width:100%; max-width:440px; background:#fff; border-radius:12px; box-shadow:0 8px 32px rgba(11,42,74,.10); overflow:hidden; }
+.login-header { background:#0B2A4A; min-height:110px; padding:0 24px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; }
+.login-header h1 { color:#fff; font-size:20px; font-weight:600; margin:0 0 6px; }
+.login-header .company { color:#F59E0B; font-size:13px; margin:0; }
 .login-body { padding:2rem; }
-.login-body input { width:100%; padding:0.65rem 0.85rem; border:1px solid #d1d5db; border-radius:6px; font-size:0.9rem; margin-bottom:0.75rem; transition:border-color 0.15s; box-sizing:border-box; }
-.login-body input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(0,91,255,0.1); }
-.login-body button { width:100%; padding:0.7rem; background:var(--blue); color:#fff; border:none; border-radius:6px; font-size:0.95rem; font-weight:600; cursor:pointer; transition:background 0.15s; }
-.login-body button:hover { background:var(--blue-hover); }
+.login-body input { width:100%; height:44px; padding:0 14px; border:1px solid #d8dee9; border-radius:8px; font-size:14px; margin-bottom:14px; transition:border-color 0.15s, box-shadow 0.15s; box-sizing:border-box; }
+.login-body input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.login-body button { width:100%; height:46px; padding:0; background:#0B2A4A; color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; transition:background 0.15s; }
+.login-body button:hover { background:#081f38; }
 .login-body button:disabled { opacity:0.6; }
 .login-error { background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:0.5rem 0.75rem; border-radius:6px; font-size:0.85rem; margin-bottom:1rem; }
 .login-success { background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; padding:0.5rem 0.75rem; border-radius:6px; font-size:0.85rem; margin-bottom:1rem; }
 .login-footer { text-align:center; padding:1rem 2rem 1.5rem; color:#9ca3af; font-size:0.75rem; }
-.login-footer .gold { color:var(--gold); }
-.register-link { display:block; text-align:center; color:var(--blue); font-size:0.85rem; margin-top:1rem; text-decoration:none; }
+.login-footer .gold { color:#FBBF24; }
+.register-link { display:block; text-align:center; color:var(--accent); font-size:0.85rem; margin-top:1rem; text-decoration:none; }
 .register-link:hover { text-decoration:underline; }
 </style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
 </head>
 <body class="login-bg" x-data="loginForm()" x-init="init()">
 <div class="login-card">
@@ -48,7 +51,7 @@
     <a href="/trademark/register" class="register-link">没有账号？手机注册</a>
   </div>
   <div class="login-footer">
-    &copy; 2026 <span class="gold">天盛知合</span> · 商标注册自动化工具
+    <a href="/trademark/" style="color:inherit;text-decoration:none;">&copy; 2026 天盛知合咨询集团</a>
   </div>
 </div>
 
@@ -57,7 +60,20 @@ function loginForm() {
   return {
     username: '', password: '',
     loading: false, error: '', success: '',
+    clearDraftKeys() {
+      try {
+        ['localStorage', 'sessionStorage'].forEach(function(name){
+          var s = window[name], keys = [];
+          for (var i = 0; i < s.length; i++) {
+            var k = s.key(i);
+            if (k && k.indexOf('trademark_change_draft') === 0) keys.push(k);
+          }
+          keys.forEach(function(k){ s.removeItem(k); });
+        });
+      } catch (e) {}
+    },
     init() {
+      this.clearDraftKeys();
       var p = new URLSearchParams(location.search);
       if (p.get('registered')==='1') {
         this.success = '注册成功！请使用手机号+密码登录';
@@ -66,9 +82,8 @@ function loginForm() {
     async loginPassword() {
       this.loading=true; this.error='';
       var r=await fetch('/trademark/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:this.username,password:this.password})});
-      if (!r.ok) { this.error = '服务器错误('+r.status+')，请稍后重试'; this.loading=false; return; }
       var d=await r.json();
-      if(d.ok) location.href='/trademark/';
+      if(d.ok) { this.clearDraftKeys(); location.href = d.redirect || '/trademark/'; }
       else { this.error=d.error||'登录失败'; this.loading=false; }
     }
   };

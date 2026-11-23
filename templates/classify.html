@@ -2,454 +2,1259 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>商品分类表 · 天盛知合</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>商标申请 · 天盛知合</title>
+<script src="/trademark/static/js/categories.js"></script>
 <script src="/trademark/static/js/alpine.min.js?v=2" defer></script>
-<link rel="stylesheet" href="/trademark/static/css/style.css?v=4">
+<link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
+<link rel="stylesheet" href="/trademark/static/css/mobile.css?v=57">
 <style>
-:root {
-  --sidebar-w: 280px;
-}
-.classify-wrap { display: flex; height: calc(100vh - 56px); }
-.embed-mode .classify-wrap { height: 100vh; }
+*{box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",sans-serif;color:#1f2937;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;}
 
-/* 左侧边栏 */
-.sidebar {
-  width: var(--sidebar-w); flex-shrink: 0; background: #1e293b; color: #e2e8f0;
-  display: flex; flex-direction: column; overflow: hidden;
-}
-.sidebar-header { padding: 16px; border-bottom: 1px solid #334155; }
-.sidebar-header h3 { margin: 0; font-size: 0.95rem; color: #f1f5f9; }
-.sidebar-header .sub { font-size: 0.7rem; color: #94a3b8; margin-top: 2px; }
-.sidebar-search { padding: 10px 16px; border-bottom: 1px solid #334155; }
-.sidebar-search input {
-  width: 100%; padding: 7px 10px; border: 1px solid #475569; border-radius: 6px;
-  background: #0f172a; color: #e2e8f0; font-size: 0.8rem; outline: none;
-  font-family: inherit;
-}
-.sidebar-search input:focus { border-color: var(--blue); }
-.sidebar-search input::placeholder { color: #64748b; }
-.cat-tree { flex: 1; overflow-y: auto; padding: 6px 0; }
+.page{max-width:1080px;margin:0 auto;padding:16px 16px 140px;}
 
-/* 类别项 */
-.cat-node { border-bottom: 1px solid #1e293b; }
-.cat-row {
-  display: flex; align-items: center; padding: 10px 16px; cursor: pointer;
-  transition: background 0.12s; user-select: none; gap: 8px;
+/* 提示条 */
+.tipbar{background:#fffbe6;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#92400e;}
+.tipbar .ln{display:block;line-height:1.6;}
+
+/* 卡片 */
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px;margin-bottom:14px;}
+.sec-t{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.sec-t .req{color:#dc2626;margin-left:2px;}
+
+/* 商标类型 Tab */
+.type-tabs{display:flex;gap:8px;margin-bottom:14px;}
+.type-tab{flex:1;padding:10px 8px;border:1px solid #d8dee9;border-radius:10px;background:#fff;color:#374151;font-size:13px;cursor:pointer;text-align:center;transition:all .15s;}
+.type-tab.active{background:#0B2A4A;border-color:#0B2A4A;color:#fff;font-weight:600;}
+
+/* 表单 */
+.field{margin-bottom:13px;}
+.field label{display:block;font-size:12px;color:#374151;font-weight:600;margin-bottom:6px;}
+.field label .req{color:#dc2626;}
+.field input,.field textarea{width:100%;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;background:#fff;font-family:inherit;}
+.field textarea{min-height:72px;resize:vertical;}
+.field input:focus,.field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--accent-soft);}
+.field .hint{font-size:11px;color:#9ca3af;margin-top:4px;}
+.field .hint a{color:var(--gold);text-decoration:none;}
+
+/* 图样上传 */
+.upload-zone{width:160px;height:160px;border:2px dashed #cbd5e1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#9ca3af;cursor:pointer;background:#fafbfc;transition:all .15s;}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--blue);background:#f0f5ff;color:var(--blue);}
+.upload-zone .ph{font-size:30px;line-height:1;}
+.upload-preview{width:160px;height:160px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.upload-preview img{max-width:100%;max-height:100%;object-fit:contain;display:block;}
+.upload-del{position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:22px;text-align:center;cursor:pointer;border:none;padding:0;}
+.upload-del:hover{background:rgba(220,38,38,.85);}
+.up-hint{font-size:11px;color:#9ca3af;margin-top:6px;line-height:1.6;}
+.up-meta{font-size:11px;color:#6b7280;margin-top:4px;}
+.up-hint a{color:var(--gold);text-decoration:none;}
+/* 帮助浮层 */
+.tip-pop{position:fixed;z-index:260;left:-9999px;top:-9999px;max-width:420px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 12px 32px rgba(11,42,74,.16);padding:14px 16px;font-size:13px;line-height:1.65;color:#374151;text-align:left;user-select:text;white-space:pre-wrap;word-break:break-word;}
+.up-uploading{font-size:11px;color:var(--blue);margin-top:4px;}
+
+/* 套餐选择 */
+.pkg-row{display:flex;gap:12px;}
+.pkg{flex:1;border:2px solid #e5e7eb;border-radius:14px;padding:14px;cursor:pointer;position:relative;transition:all .15s;}
+.pkg.active{border-color:var(--blue);background:#f0f5ff;}
+.pkg .nm{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;}
+.pkg .pr{color:var(--blue);font-size:18px;font-weight:800;margin:4px 0;}
+.pkg .pr small{font-size:11px;font-weight:400;color:#6b7280;}
+.pkg .ds{font-size:11px;color:#6b7280;line-height:1.6;}
+.pkg .ck{position:absolute;top:10px;right:10px;width:18px;height:18px;border-radius:50%;border:2px solid #d1d5db;display:flex;align-items:center;justify-content:center;}
+.pkg.active .ck{border-color:var(--blue);background:var(--blue);color:#fff;font-size:11px;}
+
+/* 智能推荐 */
+.reco-bar{display:flex;align-items:center;justify-content:space-between;background:#f0f5ff;border:1px solid #dbe7ff;border-radius:10px;padding:10px 14px;margin-bottom:12px;}
+.reco-bar .t{font-size:13px;color:#3730a3;}
+.reco-bar .t b{color:var(--blue);}
+.reco-cats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+.reco-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #e5e7eb;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;transition:all .15s;}
+.reco-chip:hover{border-color:var(--blue);color:var(--blue);background:#eff5ff;}
+[x-cloak]{display:none!important;}
+.reco-zone{position:relative;}
+.reco-edit{background:none;border:none;padding:0;margin-left:6px;font-size:14px;color:var(--accent);cursor:pointer;}
+.reco-edit:hover{color:#174a96;}
+.reco-edit-pop{position:absolute;top:calc(100% - 6px);right:0;z-index:220;width:280px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 10px 30px rgba(11,42,74,.12);padding:10px;}
+.reco-edit-pop .pop-title{font-size:12px;color:#6b7280;margin:2px 2px 8px;}
+.reco-edit-list{max-height:260px;overflow:auto;}
+.reco-edit-opt{padding:8px 10px;border-radius:10px;font-size:13px;color:#374151;cursor:pointer;}
+.reco-edit-opt:hover{background:#f3f4f6;}
+.reco-edit-opt.on{background:#0B2A4A;color:#fff;font-weight:600;}
+.reco-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #f3f4f6;}
+.reco-edit-actions button{padding:6px 16px;border-radius:10px;font-size:13px;cursor:pointer;}
+.reco-edit-cancel{background:#fff;border:1px solid #d8dee9;color:#374151;}
+.reco-edit-ok{background:var(--accent);border:1px solid var(--accent);color:#fff;}
+@media (max-width:768px){
+  .reco-edit-pop{position:fixed;left:50%;right:auto;transform:translateX(-50%);top:auto;bottom:118px;width:calc(100vw - 48px);max-width:340px;max-height:calc(100vh - 240px);overflow:auto;}
+  .reco-edit-list{max-height:200px;}
 }
-.cat-row:hover { background: #263348; }
-.cat-row.active { background: #1a3a6b; border-left: 3px solid var(--blue); padding-left: 13px; }
-.cat-arrow { font-size: 0.6rem; color: #64748b; transition: transform 0.2s; width: 12px; text-align: center; flex-shrink: 0; }
-.cat-arrow.open { transform: rotate(90deg); }
-.cat-num { font-size: 0.8rem; color: #f1f5f9; font-weight: 600; white-space: nowrap; }
-.cat-name { font-size: 0.8rem; color: #94a3b8; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-count { font-size: 0.7rem; color: #64748b; flex-shrink: 0; }
 
-/* 类似群子节点 */
-.group-list { overflow: hidden; max-height: 0; transition: max-height 0.25s ease; }
-.group-list.open { max-height: 2000px; }
-.group-row {
-  display: flex; align-items: center; padding: 6px 16px 6px 36px; cursor: pointer;
-  font-size: 0.78rem; color: #94a3b8; transition: all 0.12s; gap: 6px;
-}
-.group-row:hover { background: #263348; color: #e2e8f0; }
-.group-row.active { color: var(--gold); background: #263348; }
-.group-code { font-family: Consolas,monospace; font-size: 0.75rem; color: #60a5fa; width: 44px; flex-shrink: 0; }
-.group-cnt { font-size: 0.68rem; color: #64748b; margin-left: auto; flex-shrink: 0; }
+/* 常用类别 */
+.fav-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fffdf5;border:1px solid #f0e3b8;border-radius:10px;padding:8px 12px;margin-bottom:12px;}
+.fav-bar-t{font-size:12px;color:#8a6d0b;font-weight:700;flex-shrink:0;}
+.fav-chip{background:#fff;border:1px solid #ead9a8;border-radius:999px;padding:5px 11px;font-size:12px;color:#6b5410;cursor:pointer;white-space:nowrap;}
+.fav-chip:hover{background:#fff7e0;border-color:#C9A227;color:#8a6d0b;}
+.cat-fav{background:none;border:none;padding:0 1px;font-size:14px;line-height:1;color:#cbd5e1;cursor:pointer;flex-shrink:0;}
+.cat-fav.on{color:#C9A227;}
+.cat-row.faved .cat-name{color:#8a6d0b;font-weight:600;}
+.cat-pick{background:#fff;border:1px solid #c7d7f0;color:var(--blue);border-radius:10px;font-size:10px;line-height:1;padding:4px 6px;cursor:pointer;white-space:nowrap;flex-shrink:0;}
+.cat-pick:hover{background:#eef4ff;}
+.cat-pick:disabled{background:#f3f4f6;border-color:#e5e7eb;color:#9ca3af;cursor:not-allowed;}
+.cat-full-hint{font-size:10px;color:#9ca3af;line-height:1.4;padding:0 12px 7px 30px;}
 
-/* 右侧主区域 */
-.main-panel { flex: 1; display: flex; flex-direction: column; background: #f8fafc; overflow: hidden; }
-.main-header {
-  padding: 14px 24px; background: #fff; border-bottom: 1px solid #e2e8f0;
-  display: flex; align-items: center; gap: 14px; flex-shrink: 0;
-}
-.main-header h2 { margin: 0; font-size: 1rem; color: #1e293b; white-space: nowrap; }
-.main-header .badge { font-size: 0.75rem; color: #64748b; white-space: nowrap; }
-.main-search { margin-left: auto; position: relative; }
-.main-search input {
-  width: 280px; padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 6px;
-  font-size: 0.825rem; outline: none; font-family: inherit;
-}
-.main-search input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,91,255,0.08); }
+/* 选类双栏 */
+.select-wrap{display:flex;gap:14px;align-items:flex-start;}
+.tree-col{width:280px;flex-shrink:0;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;background:#fff;}
+.tree-search{padding:10px;border-bottom:1px solid #f3f4f6;}
+.tree-search input{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:10px;font-size:13px;outline:none;}
+.tree-search input:focus{border-color:var(--blue);}
+.tree-scroll{max-height:460px;overflow-y:auto;}
+.cat-node{border-bottom:1px solid #f3f4f6;}
+.cat-row{display:flex;align-items:center;padding:10px 12px;cursor:pointer;gap:7px;user-select:none;transition:background .12s;}
+.cat-row:hover{background:#f8fafc;}
+.cat-row.active{background:#eef4ff;border-left:3px solid var(--blue);padding-left:9px;}
+.cat-node.cat-flash .cat-row{background:#fff7e0;box-shadow:inset 3px 0 0 #C9A227;}
+.cat-arrow{font-size:9px;color:#9ca3af;width:10px;transition:transform .2s;flex-shrink:0;}
+.cat-arrow.open{transform:rotate(90deg);}
+.group-arrow{transition:transform .2s;}
+.group-arrow.open{transform:rotate(90deg);}
+.cat-num{font-size:12px;font-weight:600;color:#1f2937;white-space:nowrap;}
+.cat-name{font-size:12px;color:#6b7280;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cat-sel{font-size:11px;color:var(--blue);font-weight:600;flex-shrink:0;}
+.group-row{display:flex;align-items:center;padding:7px 12px 7px 30px;cursor:pointer;gap:6px;font-size:12px;color:#6b7280;transition:all .12s;user-select:none;}
+.group-row:hover{background:#f8fafc;color:#1f2937;}
+.group-code{font-family:Consolas,monospace;font-size:11px;color:#60a5fa;width:38px;flex-shrink:0;}
+.group-cnt{font-size:11px;color:#9ca3af;margin-left:auto;flex-shrink:0;}
+.good-row{display:flex;align-items:center;padding:6px 12px 6px 46px;gap:8px;font-size:12px;color:#374151;cursor:pointer;transition:background .12s;user-select:none;}
+.good-row:hover{background:#f0f5ff;}
+.good-row input[type=checkbox]{width:15px;height:15px;flex-shrink:0;accent-color:var(--blue);}
+.good-row .code{font-family:Consolas,monospace;font-size:10px;color:#9ca3af;flex-shrink:0;}
+.good-row .nm{flex:1;}
+.good-row .alias{font-size:11px;color:#9ca3af;flex:0 1 auto;min-width:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
-/* 商品列表 */
-.goods-scroll { flex: 1; overflow-y: auto; padding: 16px 24px; }
-.group-section { margin-bottom: 16px; background: #fff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; }
-.group-section.highlight { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,91,255,0.1); }
-.group-head {
-  display: flex; align-items: center; padding: 10px 16px; cursor: pointer;
-  background: #f1f5f9; user-select: none; gap: 8px;
-}
-.group-head:hover { background: #e2e8f0; }
-.group-head .expand-icon { font-size: 0.65rem; color: #94a3b8; transition: transform 0.2s; }
-.group-head .expand-icon.folded { transform: rotate(-90deg); }
-.group-head .gcode { font-weight: 600; color: var(--blue); font-size: 0.85rem; }
-.group-head .gname { font-size: 0.82rem; color: #475569; }
-.group-head .gcnt { font-size: 0.72rem; color: #94a3b8; margin-left: auto; }
-.goods-table { width: 100%; border-collapse: collapse; }
-.goods-table td { padding: 6px 12px; border-bottom: 1px solid #f1f5f9; font-size: 0.8rem; }
-.goods-table tr:hover td { background: #eff6ff; }
-.goods-table .seq { text-align: center; color: #94a3b8; width: 44px; }
-.goods-table .code-cell { text-align: center; font-family: Consolas,monospace; font-size: 0.78rem; width: 90px; color: #475569; }
-.goods-table .group-cell { text-align: center; color: var(--blue); font-weight: 500; width: 60px; }
-.goods-table .name-cell { color: #1e293b; }
+/* 右侧已选 */
+.sel-col{flex:1;border:1px solid #e5e7eb;border-radius:14px;background:#fff;min-height:200px;display:flex;flex-direction:column;}
+.sel-head{padding:12px 14px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;}
+.sel-head .clr{font-size:12px;font-weight:400;color:var(--blue);cursor:pointer;}
+.batch-add{display:flex;align-items:flex-start;gap:8px;padding:10px 14px;border-bottom:1px solid #f3f4f6;background:#fafcff;}
+.batch-add textarea{flex:1;min-width:0;padding:8px 12px;border:1px solid #d8dee9;border-radius:10px;font-size:13px;line-height:1.4;font-family:inherit;resize:vertical;box-sizing:border-box;}
+.batch-add textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--accent-soft);}
+.batch-add button{height:36px;padding:0 16px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0;}
+.batch-add button:disabled{opacity:.6;cursor:not-allowed;}
+.sel-body{flex:1;padding:12px 14px;overflow-y:auto;max-height:460px;}
+.sel-cat{margin-bottom:12px;}
+.sel-cat .t{font-size:12px;font-weight:700;color:var(--blue);margin-bottom:6px;}
+.sel-quota{font-size:12px;line-height:18px;text-align:left;padding:0 0 8px;color:#6b7280;}
+.sel-quota.warn{color:var(--gold);}
+.over-badge{display:inline-block;background:#FAF3D8;color:#8a6d0b;border:1px solid #C9A227;border-radius:10px;padding:0 5px;font-size:11px;line-height:17px;font-weight:600;white-space:nowrap;}
+.sel-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #f3f4f6;font-size:13px;}
+.sel-item:last-child{border-bottom:none;}
+.sel-item .code{font-family:Consolas,monospace;font-size:11px;color:#9ca3af;flex-shrink:0;}
+.sel-item .nm{flex:1;}
+.sel-item .x{width:18px;height:18px;border-radius:50%;background:#f3f4f6;color:#6b7280;font-size:12px;line-height:18px;text-align:center;cursor:pointer;border:none;flex-shrink:0;}
+.sel-item .x:hover{background:#fee2e2;color:#dc2626;}
+.sel-empty{color:#cbd5e1;text-align:center;padding:40px 0;font-size:13px;}
 
-/* 空状态 */
-.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #cbd5e1; }
-.empty-state .icon { font-size: 4rem; margin-bottom: 12px; }
-.empty-state p { font-size: 0.9rem; color: #94a3b8; }
+/* 56B 顶部固定汇总条 + 三级分类树 */
+.sum-bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 14px;margin:0 0 14px;box-shadow:0 2px 10px rgba(11,42,74,.06);font-size:13px;color:#374151;}
+.sum-bar .sb-main{font-weight:600;}
+.sum-bar .sb-main b{color:var(--blue);font-size:15px;}
+.sum-bar .sb-extra{color:#8a6d0b;background:#fff8e1;border:1px solid #f0e3b8;border-radius:8px;padding:2px 8px;}
+.sum-bar .sb-total{margin-left:auto;color:#6b7280;}
+.sum-bar .sb-total b{color:var(--blue);font-size:18px;}
+.sum-bar .sb-jump{border:1px solid #c7d7f0;background:#fff;color:var(--blue);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;flex-shrink:0;}
+.sum-bar .sb-jump:hover{background:#eef4ff;}
+.gm-tabs{display:none;}
+.gthree{display:grid;grid-template-columns:260px 240px minmax(0,1fr);gap:14px;height:520px;margin-top:4px;}
+.gcol{display:flex;flex-direction:column;min-width:0;border:1px solid #e5e7eb;border-radius:14px;background:#fff;overflow:hidden;}
+.gcol-head{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid #f3f4f6;font-size:13px;font-weight:700;color:#1f2937;flex-shrink:0;min-height:42px;}
+.gcol-head .sub{font-size:11px;font-weight:400;color:#9ca3af;margin-left:auto;white-space:nowrap;}
+.gscroller{flex:1;overflow-y:auto;min-height:0;}
+.gempty{color:#cbd5e1;text-align:center;padding:40px 12px;font-size:12px;line-height:1.7;}
+.gtag-help{background:none;border:none;color:var(--blue);font-size:11px;cursor:pointer;padding:0 2px;flex-shrink:0;}
+.gtag-note{font-size:11px;line-height:1.6;color:#6b7280;background:#f8fafc;border-bottom:1px solid #f3f4f6;padding:8px 12px;flex-shrink:0;}
+.gsearch{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #f3f4f6;flex-shrink:0;}
+.gsearch input{flex:1;min-width:0;padding:7px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:12px;outline:none;}
+.gsearch input:focus{border-color:var(--blue);}
+.gsearch .hit{font-size:11px;color:var(--blue);white-space:nowrap;}
+.gcol-good .good-row{padding:7px 12px;}
+.good-row .tag{font-style:normal;font-size:10px;color:#94a3b8;border:1px solid #e2e8f0;border-radius:4px;padding:0 3px;line-height:1.5;background:#f8fafc;flex-shrink:0;cursor:help;}
+.gs-mark{background:#fff3c4;color:#7a5b00;border-radius:3px;padding:0 1px;}
+.grp-badge{font-size:10px;color:var(--blue);background:#eef4ff;border-radius:8px;padding:0 5px;line-height:16px;flex-shrink:0;}
+.gcol-grp .group-row{padding:7px 12px;}
+.gcol-grp .group-row.active{background:#eef4ff;color:#1f2937;box-shadow:inset 3px 0 0 var(--blue);}
+.sel-block{width:100%;margin-top:14px;}
+.sel-block .sel-body{max-height:340px;}
 
-/* 无匹配 */
-.no-match { text-align: center; padding: 60px 20px; color: #94a3b8; }
-
-/* 搜索高亮 */
-.search-hl { background: #fef08a; padding: 1px 2px; border-radius: 2px; }
-.non-std-badge { display: inline-block; background: #fff7ed; color: #c2410c; font-size: 0.65rem; padding: 1px 5px; border-radius: 3px; margin-left: 4px; border: 1px solid #fed7aa; vertical-align: middle; }
+/* 底部固定栏 */
+.footbar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e5e7eb;box-shadow:0 -4px 20px rgba(0,0,0,.06);z-index:50;}
+.footbar-in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.foot-stat{display:flex;align-items:center;gap:14px;font-size:12px;color:#6b7280;flex-wrap:wrap;}
+.foot-stat .n{color:#1f2937;font-weight:700;}
+.foot-total{font-size:12px;color:#6b7280;}
+.foot-total .amt{font-size:22px;font-weight:800;color:var(--blue);}
+.next-btn{margin-left:auto;background:var(--accent);color:#fff;border:none;height:44px;padding:0 30px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:background .15s;}
+.next-btn:hover{background:#174a96;}
+.next-btn:disabled{opacity:.6;cursor:not-allowed;}
 
 /* 移动端 */
-@media (max-width: 768px) {
-  .classify-wrap { flex-direction: column; }
-  .sidebar { width: 100%; max-height: 40vh; }
-  .main-header { flex-wrap: wrap; padding: 10px 14px; }
-  .main-header h2 { font-size: 0.9rem; }
-  .main-search { width: 100%; }
-  .main-search input { width: 100%; }
-  .goods-scroll { padding: 10px; }
-  .group-head { padding: 8px 10px; }
-  .goods-table td { padding: 4px 8px; font-size: 0.75rem; }
+@media (max-width: 768px){
+  .page{padding:12px 12px 150px;}
+  .select-wrap{flex-direction:column;}
+  .tree-col{width:100%;}
+  .tree-scroll{max-height:320px;}
+  .sel-col{width:100%;}
+  .sel-body{max-height:none;}
+  .next-btn{width:100%;margin-left:0;}
+  .foot-total .amt{font-size:19px;}
+  .pkg-row{flex-direction:column;}
+  /* 56B：375 分步切换，三列不并排 */
+  .sum-bar{gap:8px;padding:8px 10px;font-size:12px;}
+  .sum-bar .sb-total{margin-left:0;}
+  .sum-bar .sb-jump{margin-left:auto;}
+  .gm-tabs{display:flex;gap:8px;margin:4px 0 10px;}
+  .gm-tabs button{flex:1;padding:9px 6px;border:1px solid #d8dee9;border-radius:10px;background:#fff;color:#374151;font-size:13px;cursor:pointer;}
+  .gm-tabs button.on{background:#0B2A4A;border-color:#0B2A4A;color:#fff;font-weight:600;}
+  .gthree{display:block;height:auto;}
+  .gthree .gcol{display:none;height:60vh;min-height:320px;}
+  .gthree[data-step="cat"] .gcol-cat{display:flex;}
+  .gthree[data-step="grp"] .gcol-grp{display:flex;}
+  .gthree[data-step="good"] .gcol-good{display:flex;}
 }
+
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;z-index:200;max-width:90%;text-align:center;}
 </style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
 </head>
-<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="classifyPage()">
+<body class="bg-page min-h-screen{% if embed %} embed-mode{% endif %}" x-data="orderPage()" x-init="init()">
 {% if not embed %}
 <nav class="navbar">
-  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商品分类表</a></div>
+  <div class="navbar-brand"><a href="/trademark/"><span class="gold">天盛知合</span> · 商标申请</a></div>
   <div class="navbar-links">
-    <a href="/trademark/">案件列表</a>
-    <a href="/trademark/case/new">新建案件</a>
-    <a href="/trademark/renewal/new">商标续展</a>
+    {% if user and user.role == 'admin' %}
+    <a href="/trademark/">返回工作台</a>
+    {% else %}
+    <a href="/trademark/customer/">我的档案</a>
+    {% endif %}
     <a href="/trademark/logout">退出</a>
   </div>
 </nav>
 {% endif %}
 
-<div class="classify-wrap" x-init="init()">
-  <!-- 左侧类别树 -->
-  <aside class="sidebar">
-    <div class="sidebar-header">
-      <h3>商标商品分类表</h3>
-      <div class="sub">NCL 2026 · 45 个类别</div>
+<div class="page">
+
+  <!-- 提示条 -->
+  <div class="tipbar">
+    <span class="ln">① 请先填写商标信息，再从左侧选择需要保护的商品/服务项目。</span>
+    <span class="ln">② 费用按「套餐单价×类别数 + 超出商品项」实时计算，提交后顾问将在 1 个工作日内与您联系。</span>
+  </div>
+
+  <!-- 56B 顶部固定汇总条：滚动时始终可见 -->
+  <div class="sum-bar" id="sumBar">
+    <span class="sb-main">已选 <b x-text="fee.itemCount"></b>/<span x-text="fee.capacity"></span> 项</span>
+    <span class="sb-extra" x-show="fee.extraCount > 0" x-cloak>超项 <b x-text="fee.extraCount"></b> 项 ×¥<span x-text="fee.extraPrice"></span> = ¥<span x-text="fee.extra"></span></span>
+    <span class="sb-total">合计 <b>¥<span x-text="fee.total"></span></b></span>
+    <button type="button" class="sb-jump" @click="scrollToSelected()">查看已选</button>
+  </div>
+
+  <!-- 商标信息 -->
+  <div class="card">
+    <div class="sec-t"><span>填写商标信息<span class="req">*</span></span></div>
+
+    <div class="type-tabs">
+      <div class="type-tab" :class="{active: markType==='文字'}" @click="markType='文字'">文字</div>
+      <div class="type-tab" :class="{active: markType==='图形'}" @click="markType='图形'">图形</div>
+      <div class="type-tab" :class="{active: markType==='文字及图形'}" @click="markType='文字及图形'">文字及图形</div>
     </div>
-    <div class="sidebar-search">
-      <input type="text" x-model="catSearch" placeholder="搜索类别或类似群..." @input="filterCategories()">
+
+    <div class="field">
+      <label>商标名称<span class="req" x-show="markType!=='图形'">*</span></label>
+      <input type="text" x-model="tmName" maxlength="30" :placeholder="markType==='图形' ? '选填。无文字的纯图形可留空' : '如：天盛知合'" @input="onTmNameInput()">
+      <div class="hint">商标名称应具有显著性，避免仅描述商品通用名称、功能用途。 <a href="javascript:void(0)" class="tip-trigger" @click="toggleTip('name', $event.currentTarget)" @mouseenter="tipEnter('name', $event.currentTarget)" @mouseleave="tipLeave()">注意事项</a></div>
     </div>
-    <div class="cat-tree" id="catTree">
-      <template x-for="cat in visibleCategories" :key="cat.id">
-        <div class="cat-node">
-          <div class="cat-row"
-               :class="{ active: activeCat === cat.id }"
-               @click="toggleCat(cat.id)">
-            <span class="cat-arrow" :class="{ open: expandedCats[cat.id] }">▶</span>
-            <span class="cat-num" x-text="'第'+cat.id+'类'"></span>
-            <span class="cat-name" x-text="cat.name"></span>
-            <span class="cat-count" x-text="cat.goodsCount || ''"></span>
-          </div>
-          <div class="group-list" :class="{ open: expandedCats[cat.id] }">
-            <template x-for="grp in catGroups[cat.id]" :key="grp.code">
-              <div class="group-row"
-                   :class="{ active: activeGroup === cat.id + '-' + grp.code }"
-                   @click.stop="scrollToGroup(cat.id, grp.code)">
-                <span class="group-code" x-text="grp.code"></span>
-                <span x-text="grp.name || ''"></span>
-                <span class="group-cnt" x-text="grp.count + '项'"></span>
-              </div>
-            </template>
-          </div>
+
+    <div class="field" id="tm-image-field">
+      <label>商标图样<span class="req">*</span></label>
+      <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn btn-sm btn-outline" :disabled="!tmName.trim()||generatingTextImg" @click="generateTextImage()">
+          <span x-show="!generatingTextImg">生成黑白文字图样</span>
+          <span x-show="generatingTextImg">生成中...</span>
+        </button>
+        <span class="up-error" x-show="genError" x-text="genError" style="color:#dc2626;font-size:11px"></span>
+      </div>
+      <div class="upload-zone" x-show="!imageUrl" @click="$refs.file.click()"
+           @dragover.prevent="$event.currentTarget.classList.add('dragover')"
+           @dragleave.prevent="$event.currentTarget.classList.remove('dragover')"
+           @drop.prevent="onDrop($event)">
+        <span class="ph">＋</span>
+      </div>
+      <canvas id="textImgCanvas" width="400" height="400" style="display:none"></canvas>
+      <div class="upload-preview" x-show="imageUrl" x-cloak>
+        <img :src="imageUrl" alt="图样预览">
+        <button type="button" class="upload-del" title="删除重新上传" @click.stop="removeImage()">×</button>
+      </div>
+      <input type="file" x-ref="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" style="display:none" @change="uploadImage($event)">
+      <div class="up-uploading" x-show="uploading||generatingTextImg" x-text="uploading?'上传中…':'生成中…'"></div>
+      <div class="up-meta" x-show="imageUrl" x-text="imageMeta"></div>
+      <div class="up-hint">JPG / PNG，不超过 200KB，400×400 至 800×800 像素，建议黑白图样 <a href="javascript:void(0)" class="tip-trigger" @click="toggleTip('img', $event.currentTarget)" @mouseenter="tipEnter('img', $event.currentTarget)" @mouseleave="tipLeave()">了解更多</a></div>
+    </div>
+
+    <div class="field">
+      <label>商标说明</label>
+      <textarea x-model="tmDesc" placeholder="选填。如：该商标由中文「天盛知合」及图形组成，指定颜色为蓝色……"></textarea>
+      <div class="hint"><a href="javascript:void(0)" class="tip-trigger" @click="toggleTip('desc', $event.currentTarget)" @mouseenter="tipEnter('desc', $event.currentTarget)" @mouseleave="tipLeave()">如何填写？</a></div>
+    </div>
+
+    <!-- 帮助浮层 -->
+    <div class="tip-pop" data-tip="name" x-show="tip==='name'" x-cloak @mouseenter="cancelHide()" @mouseleave="tipLeave()">商标名称填写要求仅限中英阿拉伯数字及一般符号，您提交的商标名称，不一定等于商标局官网公布的商标名称。</div>
+    <div class="tip-pop" data-tip="desc" x-show="tip==='desc'" x-cloak @mouseenter="cancelHide()" @mouseleave="tipLeave()">1、纯文字：该商标文字为 xxx
+2、指定颜色商标：该商标为指定颜色，商标文字为 xxx
+3、组合商标：该商标为图文组合，商标文字为 xxx
+4、指定颜色的图文组合商标：该商标为指定颜色，商标为图文组合，商标文字为 xxx
+5、文字+拼音的商标：该商标中文为 xxx，中文对应的拼音为 yyyyyy
+6、字母商标（无含义）：该商标名称为 xxxx，无含义。较复杂的例子，可作为参考：该商标为指定颜色，商标文字 Fluid Research 及图形，Fluid 含义是流体，Research 含义是研究，最前面的图标是指胶水的流动方向。
+7、图样中有篆体字的应将简体写在商标说明中。
+8、有少数民族语言的商标：该商标文字由中文和少数民族语言组成，中文为 xxx，少数民族语言为 xxx，含义为 yyyy。（有外文的商标的写法类似）</div>
+    <div class="tip-pop" data-tip="img" x-show="tip==='img'" x-cloak @mouseenter="cancelHide()" @mouseleave="tipLeave()">申请商标建议采用黑白图样申请。1、若申请时采用黑白图样申请，属于不指定颜色的申请。在商标注册成功后，注册人可以根据使用场景和需求改变申请商标的颜色，均被视为注册商标。
+2、若申请时指定颜色，商标注册成功后，只有按照申请时颜色相同的图样进行使用，才可以使用注册商标的标识，改变颜色的使用方式属于不规范使用。</div>
+  </div>
+
+  <!-- 服务套餐 -->
+  <div class="card">
+    <div class="sec-t"><span>选择服务套餐<span class="req">*</span></span></div>
+    <div class="pkg-row">
+      <div class="pkg" :class="{active: pkg==='普通'}" @click="pkg='普通'">
+        <div class="ck"><template x-if="pkg==='普通'"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></template></div>
+        <div class="nm">普通申请</div>
+        <div class="pr">¥800 <small>/ 类</small></div>
+        <div class="ds">含 10 个商品项，超出每项 +¥80。<br>驳回后服务截止，不包含后续服务。</div>
+      </div>
+      <div class="pkg" :class="{active: pkg==='无忧'}" @click="pkg='无忧'">
+        <div class="ck"><template x-if="pkg==='无忧'"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></template></div>
+        <div class="nm">无忧申请</div>
+        <div class="pr">¥1300 <small>/ 类</small></div>
+        <div class="ds">含 10 个商品项，超出每项 +¥130。<br>若被全部驳回，免费重新申报 1 次。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 智能选类 -->
+  <div class="card">
+    <div class="sec-t"><span>智能选类<span class="req">*</span></span></div>
+
+    <!-- 智能推荐 -->
+    <div class="reco-zone">
+      <div class="reco-bar">
+        <span class="t" x-show="recoIndustry">💡 根据您的行业「<b x-text="recoIndustry"></b>」，推荐以下保护类别
+          <button type="button" class="reco-edit" @click="openIndustryEdit()">修改</button>
+        </span>
+        <span class="t" x-show="!recoIndustry">💡 点击类别下方商品前的勾选框，选择需要保护的商品/服务</span>
+        <a href="javascript:void(0)" style="color:var(--blue);font-size:12px;text-decoration:none" @click="loadRecommend()">刷新推荐</a>
+      </div>
+      <div class="reco-edit-pop" x-show="showIndustryEdit" x-cloak
+           @click.away="closeIndustryEdit()" @keydown.escape.window="closeIndustryEdit()">
+        <div class="pop-title">选择您的行业</div>
+        <div class="reco-edit-list">
+          <template x-for="ind in industries" :key="ind">
+            <div class="reco-edit-opt" :class="{on: industryDraft===ind}" @click="industryDraft=ind" x-text="ind"></div>
+          </template>
+        </div>
+        <div class="reco-edit-actions">
+          <button type="button" class="reco-edit-cancel" @click="closeIndustryEdit()">取消</button>
+          <button type="button" class="reco-edit-ok" @click="confirmIndustry()">确定</button>
+        </div>
+      </div>
+    </div>
+    <div class="reco-cats" x-show="recoCats.length">
+      <template x-for="c in recoCats" :key="c.category">
+        <div class="reco-chip" @click="navigateToCat(c.category)">
+          <span>第<span x-text="c.category"></span>类 <span x-text="catName(c.category)"></span></span>
         </div>
       </template>
     </div>
-  </aside>
 
-  <!-- 右侧主区域 -->
-  <main class="main-panel">
-    <template x-if="!activeCat">
-      <div class="empty-state">
-        <div class="icon">📋</div>
-        <p>从左侧选择商品/服务类别</p>
-        <p style="font-size:0.78rem;margin-top:4px">即可浏览该类别的全部商品项目</p>
-      </div>
-    </template>
+    <!-- 常用类别 -->
+    <div class="fav-bar" x-show="favoriteCats.length" x-cloak>
+      <span class="fav-bar-t">常用类别</span>
+      <template x-for="cid in favoriteCats" :key="'fav-' + cid">
+        <button type="button" class="fav-chip" @click="addWholeCategory(cid)">第<span x-text="cid"></span>类 <span x-text="catName(cid)"></span></button>
+      </template>
+    </div>
 
-    <template x-if="activeCat">
-      <div>
-      <!-- 头部 -->
-      <div class="main-header">
-        <h2>
-          <span x-text="'第' + activeCat + '类'"></span>
-          <span x-text="catNames[activeCat] || ''" style="font-weight:400"></span>
-        </h2>
-        <span class="badge" x-text="'共 ' + groupedGoods.reduce((s,g)=>s+g.items.length,0) + ' 项'"></span>
-        <div class="main-search">
-          <input type="text" x-model="search" placeholder="搜索商品名称 / 编码 / 类似群..." @input="onSearch()">
+    <!-- 56B 三级：类别 → 类似群 → 商品（三段独立滚动） -->
+    <div class="gm-tabs" role="tablist">
+      <button type="button" :class="{on: mobileStep==='cat'}" @click="mobileStep='cat'">类别</button>
+      <button type="button" :class="{on: mobileStep==='grp'}" @click="mobileStep='grp'">类似群</button>
+      <button type="button" :class="{on: mobileStep==='good'}" @click="mobileStep='good'">商品</button>
+    </div>
+    <div class="gthree" :data-step="mobileStep">
+      <div class="gcol gcol-cat" id="colCat">
+        <div class="gcol-head">类别<span class="sub" x-text="visibleCategories.length + ' 类'"></span></div>
+        <div class="tree-search">
+          <input type="text" x-model="catSearch" placeholder="搜索类别 / 类似群..." @input="onCatSearch()">
+        </div>
+        <div class="gscroller" id="catScroll">
+          <template x-for="cat in visibleCategories" :key="cat.id">
+            <div class="cat-node" :data-cat="cat.id" :class="{'cat-flash': flashCat===cat.id}">
+              <div class="cat-row" :class="{active: activeCat===cat.id, faved: isFavorite(cat.id)}" @click="openCat(cat.id)">
+                <span class="cat-num">第<span x-text="cat.id"></span>类</span>
+                <span class="cat-name" x-text="cat.name"></span>
+                <span class="cat-sel" x-show="catSelCount(cat.id) > 0" x-text="catSelCount(cat.id) + ' 项'"></span>
+                <button type="button" class="cat-pick" @click.stop="addWholeCategory(cat.id)" :disabled="catSelCount(cat.id) >= includedCount()" x-text="catSelCount(cat.id) === 0 ? '+ 选本类' : (catSelCount(cat.id) >= includedCount() ? ('已选 ' + catSelCount(cat.id) + ' 项') : ('已选 ' + catSelCount(cat.id) + ' 项 · 点此补齐'))"></button>
+                <button type="button" class="cat-fav" :class="{on: isFavorite(cat.id)}" @click.stop="toggleFavorite(cat.id)" :title="isFavorite(cat.id) ? '取消常用类别' : '设为常用类别'" x-text="isFavorite(cat.id) ? '★' : '☆'"></button>
+              </div>
+              <div class="cat-full-hint" x-show="catSelCount(cat.id) >= includedCount()" x-cloak>如要换一批，请先清空本类商品</div>
+            </div>
+          </template>
         </div>
       </div>
 
-      <!-- 商品列表（按类似群分组） -->
-      <div class="goods-scroll" id="goodsScroll" @scroll="onGoodsScroll()">
-        <template x-for="(grp, gidx) in groupedGoods" :key="grp.code">
-          <div class="group-section"
-               :id="'grp-'+grp.code"
-               :class="{ highlight: highlightGroup === grp.code }">
-            <div class="group-head" @click="grp.collapsed = !grp.collapsed; groupCollapsed[grp.code] = grp.collapsed">
-              <span class="expand-icon" :class="{ folded: grp.collapsed }">▼</span>
-              <span class="gcode" x-text="grp.code"></span>
-              <span class="gname" x-text="grp.displayName || ''"></span>
-              <span class="gcnt" x-text="grp.items.length + ' 项'"></span>
+      <div class="gcol gcol-grp" id="colGrp">
+        <div class="gcol-head">类似群<span class="sub" x-show="activeCat" x-text="'第' + activeCat + '类 · 已选 ' + catSelCount(activeCat) + ' 项'"></span></div>
+        <div class="gscroller" id="grpScroll">
+          <div class="gempty" x-show="!activeCat">← 先选择左侧类别</div>
+          <div class="gempty" x-show="activeCat && !currentGroups.length">该类暂无商品</div>
+          <template x-for="grp in currentGroups" :key="grp.code">
+            <div class="group-row" :class="{active: activeGroup===grp.code}" @click="selectGroup(grp.code)">
+              <span class="group-code" x-text="grp.code"></span>
+              <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" x-text="groupName(grp.code)"></span>
+              <span class="grp-badge" x-show="groupSelCount(grp.code) > 0" x-text="'已选 ' + groupSelCount(grp.code)"></span>
+              <span class="group-cnt" x-text="grp.count + '项'"></span>
             </div>
-            <template x-if="!grp.collapsed">
-              <table class="goods-table">
-                <tbody>
-                  <template x-for="(g, i) in grp.items" :key="g.code">
-                    <tr>
-                      <td class="seq" x-text="grp.startIdx + i + 1"></td>
-                      <td class="code-cell" x-text="g.code"></td>
-                      <td class="group-cell" x-text="g.similar_group"></td>
-                      <td class="name-cell">
-                        <span x-html="highlightMatch(g.name)"></span>
-                        <span class="non-std-badge" x-show="g.code.startsWith('C') || g.code.startsWith('N')">非规范</span>
-                      </td>
-                    </tr>
-                  </template>
-                </tbody>
-              </table>
+          </template>
+        </div>
+      </div>
+
+      <div class="gcol gcol-good" id="colGood">
+        <div class="gcol-head">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" x-text="activeGroup ? (activeGroup + ' ' + groupName(activeGroup)) : '商品项'"></span>
+          <button type="button" class="gtag-help" @click="showTagHelp=!showTagHelp()">标记说明</button>
+          <span class="sub" x-text="'已选 ' + (activeGroup ? groupSelCount(activeGroup) : 0) + ' 项'"></span>
+        </div>
+        <div class="gtag-note" x-show="showTagHelp" x-cloak>「增补」= 商标局后续补充的非规范商品，需人工确认可接受性；「表外」= 不在官方类似群清单内的商品，审查风险较高。</div>
+        <div class="gsearch">
+          <input type="text" x-model="goodSearch" @input="onGoodSearch()" placeholder="搜索本类商品名称 / 编码">
+          <span class="hit" x-show="goodSearch.trim()" x-text="'命中 ' + searchHitCount + ' 项'"></span>
+        </div>
+        <div class="gscroller" id="goodScroll">
+          <div class="gempty" x-show="!activeCat">← 先选择类别</div>
+          <div class="gempty" x-show="activeCat && !activeGroup && !goodSearch.trim()">← 先选择类似群</div>
+          <div class="gempty" x-show="goodSearch.trim() && !searchHitCount">未找到匹配商品</div>
+          <template x-for="g in visibleGoods" :key="g.category + '|' + g.code">
+            <div class="good-row" @click="toggleGoods(g)">
+              <input type="checkbox" :checked="isSelected(g.code, g.category)" @click.stop>
+              <span class="code" x-text="g.code"></span>
+              <span class="nm" x-html="hl(g.name, goodSearch)"></span>
+              <i class="tag" x-show="tagOf(g.code)" :title="tagTitle(g.code)" x-text="tagOf(g.code)"></i>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- 56B 已选项独立区（跨类分组显示，可单项删除） -->
+    <div class="sel-col sel-block" id="selBlock">
+      <div class="sel-head">
+        <span>需要保护的商品/服务项（<span x-text="selectedGoods.length"></span>）</span>
+        <span class="clr" @click="clearGoods()">清空</span>
+      </div>
+      <div class="batch-add">
+        <textarea x-model="batchInput" rows="2" placeholder="批量添加商品编码，逗号/分号/换行分隔"></textarea>
+        <button type="button" @click="batchAdd()" :disabled="batchLoading" x-text="batchLoading ? '添加中...' : '批量添加'"></button>
+      </div>
+      <div class="sel-body">
+        <template x-for="(grp, cid) in selectedByCat" :key="cid">
+          <div class="sel-cat">
+            <div class="t">第<span x-text="cid"></span>类 · <span x-text="catName(cid)"></span>（<span x-text="grp.length"></span> 项<template x-if="grp.length > includedCount()"><span> · <span class="over-badge" x-text="'超出 ' + (grp.length - includedCount()) + ' 项'"></span></span></template>）</div>
+            <div class="sel-quota" :class="{warn: grp.length >= includedCount()}" x-text="quotaText(grp.length)"></div>
+            <template x-for="g in grp" :key="g.code">
+              <div class="sel-item">
+                <span class="code" x-text="g.code"></span>
+                <span class="nm" x-text="g.name"></span>
+                <button class="x" @click="removeGood(g.code, g.category)">×</button>
+              </div>
             </template>
           </div>
         </template>
-        <div class="no-match" x-show="groupedGoods.length === 0 && search">
-          无匹配结果，换个关键词试试
-        </div>
+        <div class="sel-empty" x-show="selectedGoods.length===0">尚未选择商品，请在右侧商品列勾选</div>
       </div>
-      </div>
-    </template>
-  </main>
+    </div>
+  </div>
 </div>
 
+<!-- 底部固定费用栏 -->
+<div class="footbar">
+  <div class="footbar-in">
+    <div class="foot-stat">
+      <span>类别 <span class="n" x-text="fee.catCount"></span> 类</span>
+      <span>商品 <span class="n" x-text="fee.itemCount"></span> 项</span>
+      <span x-show="fee.extra > 0">超出费 ¥<span x-text="fee.extra"></span></span>
+    </div>
+    <div class="foot-total">
+      应付总额 <span class="amt">¥<span x-text="fee.total"></span></span>
+    </div>
+    <button class="next-btn" @click="submitOrder()" :disabled="submitting" x-text="submitting ? '提交中...' : '下一步 →'"></button>
+  </div>
+</div>
+
+<div class="toast" x-show="toast" x-text="toast"></div>
+
 <script>
-function classifyPage() {
+window.GOODS_CACHE = window.GOODS_CACHE || {};   // 非响应式：类似群商品缓存
+window.GROUPS_CACHE = window.GROUPS_CACHE || {};  // 非响应式：类别类似群缓存
+window.CAT_GOODS_CACHE = window.CAT_GOODS_CACHE || {};  // 非响应式：整类商品缓存（一键选本类）
+
+window.__ROLE__ = {{ user.role|tojson if user else '"client"' }};
+function orderPage() {
   return {
+    isAdmin: window.__ROLE__ === 'admin',
+
+    // 商标信息
+    markType: '文字',
+    tmName: '',
+    tmDesc: '',
+    image: '',          // 后端返回的图样 URL
+    imageUrl: '',       // 预览地址
+    imageMeta: '',      // 缩略图下方：文件名 · 尺寸 · 大小
+    uploading: false,
+    generatingTextImg: false,
+    genError: '',
+    textImgBBox: null,
+    _descTimer: null,
+    pkg: '普通',
+
+    // 选类（56B 三级：类别 → 类似群 → 商品）
     activeCat: null,
-    activeGroup: '',
-    highlightGroup: '',
-    search: '',
+    activeGroup: null,
+    mobileStep: 'cat',
     catSearch: '',
-    allGoods: [],
+    catSearchDebounced: '',
+    currentGroups: [],
+    groupGoods: {},     // 响应式：当前类似群商品（按群号缓存）
+    goodSearch: '',
+    searchResults: [],
+    searchHitCount: 0,
+    showTagHelp: false,
+    selectedGoods: [],  // [{code,name,category,similar_group}]
+    batchInput: '',
+    batchLoading: false,
+    favoriteCats: [],   // 常用类别编号
+    _toastTimer: null,
+
+    // 推荐
+    recoIndustry: '',
+    recoCats: [],
+    industries: ['餐饮','食品','服装','酒水','科技','教育','医疗','建筑','美妆','家居','文化传媒','金融','旅游','汽车','农业','电商','宠物','体育','法律','物流'],
+    showIndustryEdit: false,
+    industryDraft: '',
+
+    // 档案（用于联系方式）
+    profile: {},
+
     groupNames: {},
-    expandedCats: {},
-    groupCollapsed: {},
-    scrollTimeout: null,
+    submitting: false,
+    toast: '',
+    flashCat: null,
+    _flashTimer: null,
+    tip: '',
+    _tipTimer: null,
+    _tipHideTimer: null,
+    _tipAnchor: null,
 
-    categories: [
-      {id:1,name:'化学原料'},{id:2,name:'颜料油漆'},{id:3,name:'日化用品'},{id:4,name:'工业油脂'},
-      {id:5,name:'药品'},{id:6,name:'金属材料'},{id:7,name:'机械设备'},{id:8,name:'手工器械'},
-      {id:9,name:'科学仪器'},{id:10,name:'医疗器械'},{id:11,name:'卫生洁具'},{id:12,name:'运载工具'},
-      {id:13,name:'军火烟火'},{id:14,name:'珠宝钟表'},{id:15,name:'乐器'},{id:16,name:'办公用品'},
-      {id:17,name:'橡胶制品'},{id:18,name:'皮革皮具'},{id:19,name:'建筑材料'},{id:20,name:'家具'},
-      {id:21,name:'厨具日用'},{id:22,name:'绳网袋篷'},{id:23,name:'纺织纱线'},{id:24,name:'布料床单'},
-      {id:25,name:'服装鞋帽'},{id:26,name:'花边配饰'},{id:27,name:'地毯席垫'},{id:28,name:'玩具'},
-      {id:29,name:'食品'},{id:30,name:'调味茶糖'},{id:31,name:'农林生鲜'},{id:32,name:'饮料啤酒'},
-      {id:33,name:'酒精饮料'},{id:34,name:'烟草'},{id:35,name:'广告销售'},{id:36,name:'金融保险'},
-      {id:37,name:'建筑修理'},{id:38,name:'通讯服务'},{id:39,name:'运输仓储'},{id:40,name:'材料加工'},
-      {id:41,name:'教育娱乐'},{id:42,name:'科技服务'},{id:43,name:'餐饮住宿'},{id:44,name:'医疗园艺'},
-      {id:45,name:'法律'}
-    ],
+    categories: (window.TRADEMARK_CATEGORIES || []).map(function(c){ return {id:c[0], name:c[1]}; }),
 
-    get catNames() {
-      var m = {};
-      this.categories.forEach(function(c) { m[c.id] = c.name; });
-      return m;
+    async init() {
+      var self = this;
+      this.loadFavorites();
+      fetch('/trademark/api/group-names').then(function(r){return r.json();}).then(function(d){ self.groupNames = d; });
+      window.addEventListener('scroll', function(){ if (self.tip) self.positionTip(); }, true);
+      window.addEventListener('resize', function(){ if (self.tip) self.positionTip(); });
+      if (window.ResizeObserver) {
+        document.querySelectorAll('.tip-pop').forEach(function(el){
+          new ResizeObserver(function(){ if (self.tip) self.positionTip(); }).observe(el);
+        });
+      }
+      document.addEventListener('click', function(e){
+        if (!self.tip) return;
+        if (e.target.closest && (e.target.closest('.tip-pop') || e.target.closest('.tip-trigger'))) return;
+        self.tip = '';
+      });
+      if (!this.isAdmin) {
+        await this.loadProfile();
+      }
+      this.loadRecommend();
+    },
+
+    async loadProfile() {
+      var r = await fetch('/trademark/api/customer/profile');
+      if (r.ok) { var d = await r.json(); if (d.ok) this.profile = d.profile || {}; }
+    },
+
+    async loadRecommend() {
+      var r = await fetch('/trademark/api/customer/industry-recommend');
+      var d = await r.json();
+      if (d.ok) {
+        this.recoIndustry = d.industry;
+        this.recoCats = d.categories || [];
+      }
+    },
+
+    openIndustryEdit() {
+      this.industryDraft = this.recoIndustry;
+      this.showIndustryEdit = true;
+    },
+
+    closeIndustryEdit() {
+      this.showIndustryEdit = false;
+    },
+
+    async confirmIndustry() {
+      var ind = this.industryDraft;
+      if (!ind) { this.showIndustryEdit = false; return; }
+      var r = await fetch('/trademark/api/customer/industry-recommend?industry=' + encodeURIComponent(ind));
+      var d = await r.json();
+      if (d.ok) {
+        this.recoIndustry = d.industry || ind;
+        this.recoCats = d.categories || [];
+      }
+      this.showIndustryEdit = false;
+    },
+
+    catName(id) {
+      var c = this.categories.find(function(x){ return x.id === parseInt(id); });
+      return c ? c.name : '';
+    },
+
+    groupName(code) {
+      return (this.groupNames && this.groupNames[code]) || '';
     },
 
     get visibleCategories() {
       var self = this;
-      if (!this.catSearch.trim()) return this.categories;
-      var q = this.catSearch.trim().toLowerCase();
-      return this.categories.filter(function(c) {
-        if (('第'+c.id+'类').indexOf(q) !== -1) return true;
+      if (!this.catSearchDebounced.trim()) return this.categories;
+      var q = this.catSearchDebounced.trim().toLowerCase();
+      return this.categories.filter(function(c){
+        if (String(c.id).indexOf(q) !== -1) return true;
         if (c.name.toLowerCase().indexOf(q) !== -1) return true;
-        var grps = self.catGroups[c.id] || [];
-        return grps.some(function(g) { return g.code.indexOf(q) !== -1; });
+        var grps = window.GROUPS_CACHE[c.id] || [];
+        return grps.some(function(g){ return g.code.indexOf(q) !== -1; });
       });
     },
 
-    get catGroups() {
+    onCatSearch() {
+      // 300ms 防抖后再过滤，避免每敲一字触发全量重算
+      clearTimeout(this._catSearchTimer);
       var self = this;
-      var map = {};
-      this.categories.forEach(function(cat) {
-        var goods = self.allGoods.filter(function(g) { return g.category === cat.id; });
-        if (goods.length === 0) { map[cat.id] = []; return; }
-        var grpMap = {};
-        goods.forEach(function(g) {
-          var sg = g.similar_group || '—';
-          if (!grpMap[sg]) grpMap[sg] = { code: sg, count: 0, name: '', items: [] };
-          grpMap[sg].count++;
-          grpMap[sg].items.push(g);
-        });
-        var groups = Object.values(grpMap).sort(function(a, b) {
-          return a.code.localeCompare(b.code);
-        });
-        // 使用权大师正式名称
-        groups.forEach(function(g) {
-          g.name = (self.groupNames && self.groupNames[g.code]) || (g.items.length > 0 ? g.items[0].name : '');
-        });
-        map[cat.id] = groups;
-      });
-      return map;
+      this._catSearchTimer = setTimeout(function(){ self.catSearchDebounced = self.catSearch; }, 300);
     },
 
-    get groupedGoods() {
-      var self = this;
-      var goods = this.allGoods.filter(function(g) { return g.category === self.activeCat; });
-      // 搜索过滤
-      if (this.search.trim()) {
-        var q = this.search.trim().toLowerCase();
-        goods = goods.filter(function(g) {
-          return g.name.toLowerCase().indexOf(q) !== -1
-            || g.code.indexOf(q) !== -1
-            || (g.similar_group || '').indexOf(q) !== -1;
-        });
+    async openCat(catId) {
+      if (this.activeCat === catId) return;
+      this.activeCat = catId;
+      this.activeGroup = null;
+      this.catSearch = '';
+      this.catSearchDebounced = '';
+      this.goodSearch = '';
+      this.searchResults = [];
+      this.searchHitCount = 0;
+      this.groupGoods = {};
+      this.mobileStep = 'grp';
+
+      if (!window.GROUPS_CACHE[catId]) {
+        var r = await fetch('/trademark/api/goods/groups?category=' + catId);
+        window.GROUPS_CACHE[catId] = await r.json();
       }
-      // 按类似群分组
-      var grpMap = {};
-      var order = [];
-      goods.forEach(function(g) {
-        var sg = g.similar_group || '—';
-        if (!grpMap[sg]) {
-          grpMap[sg] = { code: sg, items: [], collapsed: false, displayName: '', startIdx: 0 };
-          order.push(sg);
+      this.currentGroups = window.GROUPS_CACHE[catId] || [];
+      // 点击类别自动定位到该类第一个类似群
+      if (this.currentGroups.length) await this.selectGroup(this.currentGroups[0].code, true);
+    },
+
+    // 推荐标签导航：定位到类别，绝不勾选商品
+    async navigateToCat(catId) {
+      if (this.activeCat !== catId) {
+        await this.openCat(catId);
+      }
+      this.mobileStep = 'cat';
+      await this.$nextTick();
+      var node = document.querySelector('.gscroller .cat-node[data-cat="' + catId + '"]');
+      if (!node) return;
+      var row = node.querySelector('.cat-row');
+      (row || node).scrollIntoView({block: 'center', behavior: 'smooth'});
+      this.flashCat = catId;
+      clearTimeout(this._flashTimer);
+      var self = this;
+      this._flashTimer = setTimeout(function(){ if (self.flashCat === catId) self.flashCat = null; }, 2000);
+    },
+
+    // 帮助浮层：桌面 hover 250ms 出现，触屏点击开关
+    _tipHoverable() {
+      return !!(window.matchMedia && window.matchMedia('(hover: hover)').matches);
+    },
+    tipEnter(key, el) {
+      if (!this._tipHoverable()) return;
+      this._tipAnchor = el;
+      clearTimeout(this._tipTimer);
+      var self = this;
+      this._tipTimer = setTimeout(function(){ self.openTip(key); }, 250);
+    },
+    tipLeave() {
+      if (!this._tipHoverable()) return;
+      clearTimeout(this._tipTimer);
+      clearTimeout(this._tipHideTimer);
+      var self = this;
+      this._tipHideTimer = setTimeout(function(){ self.tip = ''; }, 150);
+    },
+    cancelHide() {
+      clearTimeout(this._tipTimer);
+      clearTimeout(this._tipHideTimer);
+    },
+    toggleTip(key, el) {
+      if (this._tipHoverable()) return;
+      if (this.tip === key) { this.tip = ''; return; }
+      this._tipAnchor = el;
+      this.openTip(key);
+    },
+    async openTip(key) {
+      this.tip = key;
+      await this.$nextTick();
+      this.positionTip();
+      var self = this;
+      requestAnimationFrame(function(){ self.positionTip(); });
+    },
+    positionTip() {
+      if (!this.tip || !this._tipAnchor) return;
+      var pop = document.querySelector('.tip-pop[data-tip="' + this.tip + '"]');
+      if (!pop) return;
+      var a = this._tipAnchor.getBoundingClientRect();
+      var vw = window.innerWidth, vh = window.innerHeight, gap = 8, pad = 12;
+      var pw = Math.min(420, vw - pad * 2);
+      pop.style.width = pw + 'px';
+      // 用未受 max-height 限制的自然高度判断，避免反复收缩抖动
+      var nh = Math.max(pop.offsetHeight, pop.scrollHeight);
+      var left = Math.min(Math.max(pad, a.left), Math.max(pad, vw - pw - pad));
+      var top = a.bottom + gap;
+      if (top + nh <= vh - pad) {
+        pop.style.maxHeight = '';
+      } else {
+        var up = a.top - gap - nh;
+        if (up >= pad) {
+          top = up;
+          pop.style.maxHeight = '';
+        } else {
+          pop.style.maxHeight = Math.max(120, vh - top - pad) + 'px';
         }
-        grpMap[sg].items.push(g);
+      }
+      pop.style.left = Math.round(left) + 'px';
+      pop.style.top = Math.round(top) + 'px';
+    },
+
+    mergeByCode(list) {
+      if (!list || !list.length) return [];
+      var out = [], byCode = {};
+      list.forEach(function(g){
+        var key = String(g.code);
+        if (!byCode[key]) {
+          byCode[key] = {code: g.code, name: g.name, aliases: [], category: g.category, similar_group: g.similar_group};
+          out.push(byCode[key]);
+        } else if (g.name && g.name !== byCode[key].name && byCode[key].aliases.indexOf(g.name) === -1) {
+          byCode[key].aliases.push(g.name);
+        }
       });
-      // 计算全局序号
-      var globalIdx = 0;
-      return order.map(function(sg) {
-        var grp = grpMap[sg];
-        grp.startIdx = globalIdx;
-        globalIdx += grp.items.length;
-        if (self.groupNames && self.groupNames[sg]) grp.displayName = self.groupNames[sg];
-        else if (grp.items.length > 0) grp.displayName = grp.items[0].name;
-        // 从之前的折叠状态恢复
-        if (self.groupCollapsed[sg] !== undefined) grp.collapsed = self.groupCollapsed[sg];
-        return grp;
+      return out;
+    },
+
+    async selectGroup(groupCode, auto) {
+      if (!auto) this.mobileStep = 'good';
+      if (!auto && this.activeGroup === groupCode) return;
+      this.activeGroup = groupCode;
+      this.goodSearch = '';
+      this.searchResults = [];
+      this.searchHitCount = 0;
+      var key = this.activeCat + '|' + groupCode;
+      if (!window.GOODS_CACHE[key]) {
+        var r = await fetch('/trademark/api/goods?category=' + this.activeCat + '&group=' + encodeURIComponent(groupCode));
+        window.GOODS_CACHE[key] = await r.json();
+      }
+      var list = this.mergeByCode(window.GOODS_CACHE[key]);
+      this.groupGoods[groupCode] = list;
+      var self = this;
+      this.currentGroups = this.currentGroups.map(function(grp){
+        return grp.code === groupCode ? Object.assign({}, grp, {count: list.length}) : grp;
       });
     },
 
-    init() {
-      // 加载类似群名称
-      var self = this;
-      fetch('/trademark/api/group-names').then(function(r){return r.json();}).then(function(d){
-        self.groupNames = d;
+    get visibleGoods() {
+      if (this.goodSearch.trim()) return this.searchResults;
+      return (this.activeGroup && this.groupGoods[this.activeGroup]) || [];
+    },
+
+    groupSelCount(code) {
+      var cat = parseInt(this.activeCat);
+      var c = String(code);
+      return this.selectedGoods.filter(function(g){
+        return parseInt(g.category) === cat && String(g.similar_group) === c;
+      }).length;
+    },
+
+    tagOf(code) {
+      var c = String(code || '');
+      return c.charAt(0) === 'C' ? '增补' : (c.charAt(0) === 'N' ? '表外' : '');
+    },
+
+    tagTitle(code) {
+      return this.tagOf(code) === '增补'
+        ? '增补：商标局后续补充的非规范商品，需人工确认可接受性'
+        : '表外：不在官方类似群清单内的商品，审查风险较高';
+    },
+
+    escHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
       });
-      // 恢复上次浏览的类别
+    },
+
+    hl(s, q) {
+      var text = this.escHtml(s);
+      var qq = String(q || '').trim();
+      if (!qq) return text;
+      var safe = this.escHtml(qq).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       try {
-        var last = localStorage.getItem('classify_last_cat');
-        if (last) {
-          var catId = parseInt(last);
-          if (catId >= 1 && catId <= 45) this.toggleCat(catId);
-        }
-      } catch(e) {}
+        return text.replace(new RegExp('(' + safe + ')', 'gi'), '<mark class="gs-mark">$1</mark>');
+      } catch (e) {
+        return text;
+      }
     },
 
-    async toggleCat(catId) {
+    onGoodSearch() {
+      clearTimeout(this._goodSearchTimer);
       var self = this;
-      if (this.activeCat === catId) {
-        // 折叠/展开
-        this.expandedCats[catId] = !this.expandedCats[catId];
+      this._goodSearchTimer = setTimeout(function(){ self.runGoodSearch(); }, 250);
+    },
+
+    async runGoodSearch() {
+      var q = (this.goodSearch || '').trim();
+      if (!q || !this.activeCat) { this.searchResults = []; this.searchHitCount = 0; return; }
+      var cat = this.activeCat;
+      var list = window.CAT_GOODS_CACHE[cat];
+      if (!list) {
+        var r = await fetch('/trademark/api/goods?category=' + cat);
+        list = await r.json();
+        window.CAT_GOODS_CACHE[cat] = list || [];
+      }
+      if (this.activeCat !== cat || (this.goodSearch || '').trim() !== q) return;
+      var ql = q.toLowerCase();
+      var hits = this.mergeByCode(list || []).filter(function(g){
+        var hay = (String(g.name || '') + ' ' + (g.aliases || []).join(' ')).toLowerCase();
+        return hay.indexOf(ql) !== -1 || String(g.code || '').indexOf(q) !== -1;
+      });
+      this.searchResults = hits;
+      this.searchHitCount = hits.length;
+    },
+
+    scrollToSelected() {
+      var el = document.getElementById('selBlock');
+      if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+    },
+
+    isSelected(code, category) {
+      return this.selectedGoods.some(function(g){ return g.code === code && g.category === category; });
+    },
+
+    toggleGoods(g) {
+      if (this.isSelected(g.code, g.category)) {
+        this.selectedGoods = this.selectedGoods.filter(function(x){ return !(x.code === g.code && x.category === g.category); });
+      } else {
+        this.selectedGoods.push({code: g.code, name: g.name, category: g.category, similar_group: g.similar_group});
+      }
+    },
+
+    removeGood(code, category) {
+      this.selectedGoods = this.selectedGoods.filter(function(x){ return !(x.code === code && x.category === category); });
+    },
+
+    clearGoods() { this.selectedGoods = []; },
+
+    _favKey() {
+      return this.isAdmin ? 'trademark_fav_cats_admin' : 'trademark_fav_cats_client';
+    },
+
+    loadFavorites() {
+      try {
+        var raw = localStorage.getItem(this._favKey());
+        var arr = raw ? JSON.parse(raw) : [];
+        this.favoriteCats = Array.isArray(arr) ? arr.map(Number).filter(function(n){ return n >= 1 && n <= 45; }) : [];
+      } catch (e) {
+        this.favoriteCats = [];
+      }
+    },
+
+    saveFavorites() {
+      try { localStorage.setItem(this._favKey(), JSON.stringify(this.favoriteCats)); } catch (e) {}
+    },
+
+    isFavorite(catId) {
+      return this.favoriteCats.indexOf(parseInt(catId)) !== -1;
+    },
+
+    toggleFavorite(catId) {
+      var id = parseInt(catId);
+      if (this.isFavorite(id)) {
+        this.favoriteCats = this.favoriteCats.filter(function(x){ return x !== id; });
+      } else {
+        this.favoriteCats = this.favoriteCats.concat([id]).sort(function(a, b){ return a - b; });
+      }
+      this.saveFavorites();
+    },
+
+    async addWholeCategory(catId) {
+      var id = parseInt(catId);
+      var target = this.includedCount();
+      var current = this.catSelCount(id);
+      if (current >= target) {
+        this.showToast('第' + id + '类已选满 ' + target + ' 项');
         return;
       }
-      this.activeCat = catId;
-      this.search = '';
-      this.expandedCats[catId] = true;
-      try { localStorage.setItem('classify_last_cat', catId); } catch(e) {}
-
-      // 检查是否已加载
-      var existing = this.allGoods.some(function(g) { return g.category === catId; });
-      if (!existing) {
-        var resp = await fetch('/trademark/api/goods?category=' + catId);
-        var data = await resp.json();
-        // 去重追加
-        var existingCodes = {};
-        this.allGoods.forEach(function(g) { existingCodes[g.category + '|' + g.code] = true; });
-        data.forEach(function(g) {
-          if (!existingCodes[g.category + '|' + g.code]) self.allGoods.push(g);
-        });
+      var list = window.CAT_GOODS_CACHE[id];
+      if (!list) {
+        var r = await fetch('/trademark/api/goods?category=' + id);
+        list = await r.json();
+        window.CAT_GOODS_CACHE[id] = list || [];
       }
-      // 滚动到顶部
-      var scrollEl = document.getElementById('goodsScroll');
-      if (scrollEl) scrollEl.scrollTop = 0;
-    },
-
-    scrollToGroup(catId, groupCode) {
-      var self = this;
-      if (this.activeCat !== catId) {
-        this.toggleCat(catId).then(function() {
-          setTimeout(function() { self._scroll(groupCode); }, 150);
-        });
+      // 按唯一商品编码补齐：code 升序，同 code 只取第一行，跳过已选编码
+      var sorted = (list || []).slice().sort(function(a, b){
+        return a.code < b.code ? -1 : (a.code > b.code ? 1 : 0);
+      });
+      var selectedCodes = {};
+      this.selectedGoods.forEach(function(g){
+        if (parseInt(g.category) === id) selectedCodes[g.code] = true;
+      });
+      var seen = {};
+      var need = target - current;
+      var added = 0;
+      for (var i = 0; i < sorted.length && added < need; i++) {
+        var g = sorted[i];
+        if (seen[g.code]) continue;
+        seen[g.code] = true;
+        if (selectedCodes[g.code]) continue;
+        this.selectedGoods.push({code: g.code, name: g.name, category: g.category, similar_group: g.similar_group});
+        selectedCodes[g.code] = true;
+        added++;
+      }
+      if (added < need) {
+        this.showToast('本类可选项目不足，已补 ' + added + ' 项');
+      } else if (current === 0) {
+        this.showToast('已加入第' + id + '类，默认 ' + target + ' 项，可在右侧调整商品');
       } else {
-        this._scroll(groupCode);
+        this.showToast('已补 ' + added + ' 项，第' + id + '类共 ' + (current + added) + ' 项');
       }
     },
 
-    _scroll(groupCode) {
-      var el = document.getElementById('grp-' + groupCode);
-      if (!el) return;
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      this.activeGroup = this.activeCat + '-' + groupCode;
-      this.highlightGroup = groupCode;
-      // 取消所有折叠
-      this.groupCollapsed[groupCode] = false;
+    async batchAdd() {
+      var raw = (this.batchInput || '').trim();
+      if (!raw) { this.showToast('请先输入商品编码'); return; }
+      var codes = [], seen = {};
+      raw.split(/[,，;；\n\r]+/).forEach(function(s){
+        var c = s.trim();
+        if (!c || seen[c]) return;
+        seen[c] = true;
+        codes.push(c);
+      });
+      if (!codes.length) { this.showToast('请先输入商品编码'); return; }
+      this.batchLoading = true;
+      var existing = {}, added = 0, notFound = [], exists = [];
+      this.selectedGoods.forEach(function(g){ existing[g.code + '|' + g.category] = true; });
+      var byCat = {};
+      codes.forEach(function(c){
+        var m = /^(\d{2})\d{4}$/.exec(c);
+        if (!m) { notFound.push(c); return; }
+        var cat = parseInt(m[1], 10);
+        (byCat[cat] = byCat[cat] || []).push(c);
+      });
       var self = this;
-      clearTimeout(this.highlightTimeout);
-      this.highlightTimeout = setTimeout(function() { self.highlightGroup = ''; }, 2000);
-    },
-
-    onGoodsScroll() {
-      // 滚动时高亮当前可见群组
-      var self = this;
-      if (this.scrollTimeout) clearTimeout(this.scrollTimeout);
-      this.scrollTimeout = setTimeout(function() {
-        var scrollEl = document.getElementById('goodsScroll');
-        if (!scrollEl) return;
-        var sections = scrollEl.querySelectorAll('.group-section');
-        var top = scrollEl.scrollTop + 80;
-        for (var i = 0; i < sections.length; i++) {
-          var sec = sections[i];
-          if (sec.offsetTop <= top && sec.offsetTop + sec.offsetHeight > top) {
-            var id = sec.id.replace('grp-', '');
-            self.activeGroup = self.activeCat + '-' + id;
-            break;
+      try {
+        for (var cat in byCat) {
+          var list = window.CAT_GOODS_CACHE[cat];
+          if (!list) {
+            var r = await fetch('/trademark/api/goods?category=' + cat);
+            list = await r.json();
+            window.CAT_GOODS_CACHE[cat] = list || [];
           }
+          var idx = {};
+          (list || []).forEach(function(g){
+            if (idx[g.code] === undefined) idx[g.code] = g;
+          });
+          byCat[cat].forEach(function(code){
+            var g = idx[code];
+            if (!g) { notFound.push(code); return; }
+            var key = g.code + '|' + g.category;
+            if (existing[key]) { exists.push(code); return; }
+            self.selectedGoods.push({code: g.code, name: g.name, category: g.category, similar_group: g.similar_group});
+            existing[key] = true;
+            added++;
+          });
         }
-      }, 100);
+      } finally {
+        this.batchLoading = false;
+      }
+      var msg = '已添加 ' + added + ' 项';
+      if (exists.length) msg += '；已存在：' + exists.join('、');
+      if (notFound.length) msg += '；以下编码未找到：' + notFound.join('、');
+      this.batchInput = '';
+      this.showToast(msg);
     },
 
-    onSearch() {
-      // 搜索时自动展开所有群组
-      if (this.search.trim()) {
-        var self = this;
-        Object.keys(this.groupCollapsed).forEach(function(k) { self.groupCollapsed[k] = false; });
+    includedCount() {
+      return 10;
+    },
+
+    extraPrice() {
+      return this.pkg === '无忧' ? 130 : 80;
+    },
+
+    quotaText(n) {
+      var inc = this.includedCount();
+      if (n > inc) return '本类含 ' + inc + ' 项，已超出 ' + (n - inc) + ' 项，加收 ¥' + ((n - inc) * this.extraPrice());
+      if (n === inc) return '本类含 ' + inc + ' 项，超出每项 +¥' + this.extraPrice();
+      return '本类含 ' + inc + ' 项，还可选 ' + (inc - n) + ' 项';
+    },
+
+    catSelCount(catId) {
+      return this.selectedGoods.filter(function(g){ return parseInt(g.category) === parseInt(catId); }).length;
+    },
+
+    get selectedByCat() {
+      var m = {};
+      this.selectedGoods.forEach(function(g){
+        (m[g.category] = m[g.category] || []).push(g);
+      });
+      return m;
+    },
+
+    get fee() {
+      var isWorry = this.pkg === '无忧';
+      var base = isWorry ? 1300 : 800;
+      var included = this.includedCount();
+      var extra = isWorry ? 130 : 80;
+      var catMap = {};
+      this.selectedGoods.forEach(function(g){ (catMap[g.category] = catMap[g.category] || []).push(g); });
+      var catCount = Object.keys(catMap).length;
+      var itemCount = this.selectedGoods.length;
+      var baseTotal = catCount * base;
+      var extraCount = 0;
+      Object.keys(catMap).forEach(function(c){
+        var n = catMap[c].length;
+        if (n > included) extraCount += (n - included);
+      });
+      var extraTotal = extraCount * extra;
+      return {catCount: catCount, itemCount: itemCount, base: baseTotal,
+              extra: extraTotal, extraCount: extraCount, extraPrice: extra,
+              capacity: Math.max(10, catCount * included), total: baseTotal + extraTotal};
+    },
+
+    async uploadImage(e) {
+      var file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      await this.handleFile(file);
+    },
+
+    onDrop(e) {
+      e.currentTarget.classList.remove('dragover');
+      var file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) this.handleFile(file);
+    },
+
+    _fmtSize(bytes) {
+      return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + 'MB' : Math.round(bytes / 1024) + 'KB';
+    },
+
+    _readDims(file) {
+      return new Promise(function(resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function() {
+          var img = new Image();
+          img.onload = function() { resolve({w: img.naturalWidth, h: img.naturalHeight}); };
+          img.onerror = function() { reject(new Error('read')); };
+          img.src = reader.result;
+        };
+        reader.onerror = function() { reject(new Error('read')); };
+        reader.readAsDataURL(file);
+      });
+    },
+
+    async handleFile(file) {
+      var name = file.name || '';
+      if (!/\.(jpe?g|png)$/i.test(name)) { this.toast = '仅支持 JPG / PNG 格式'; return; }
+      if (file.size > 200 * 1024) { this.toast = '图片 ' + this._fmtSize(file.size) + '，超过 200KB 上限'; return; }
+
+      var dims;
+      try { dims = await this._readDims(file); }
+      catch (err) { this.toast = '无法读取图片，请换一张重试'; return; }
+      if (dims.w < 400 || dims.h < 400) { this.toast = '图片 ' + dims.w + '×' + dims.h + '，小于 400×400 下限'; return; }
+      if (dims.w > 800 || dims.h > 800) { this.toast = '图片 ' + dims.w + '×' + dims.h + '，超过 800×800 上限'; return; }
+
+      var fd = new FormData();
+      fd.append('file', file);
+      this.uploading = true;
+      try {
+        var r = await fetch('/trademark/api/classify/upload-image', {method:'POST', body: fd});
+        var d = await r.json();
+        if (!d.ok) { this.toast = d.error || '上传失败'; return; }
+        this.image = d.url;
+        this.imageUrl = d.url;
+        this.imageMeta = name + ' · ' + dims.w + '×' + dims.h + ' · ' + this._fmtSize(file.size);
+      } catch (err) {
+        this.toast = '上传失败，请稍后重试';
+      } finally {
+        this.uploading = false;
       }
     },
 
-    highlightMatch(text) {
-      if (!this.search.trim()) return text;
-      var q = this.search.trim();
-      var escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      var re = new RegExp('(' + escaped + ')', 'gi');
-      return text.replace(re, '<span class="search-hl">$1</span>');
+    removeImage() {
+      this.image = '';
+      this.imageUrl = '';
+      this.imageMeta = '';
     },
 
-    filterCategories() {
-      // 搜索类别时自动展开匹配项
+    onTmNameInput() {
+      var self = this;
+      var name = (this.tmName || '').trim();
+      if (!name) return;
+      if (this._descTimer) clearTimeout(this._descTimer);
+      if (!this.tmDesc || !this.tmDesc.trim()) {
+        this._descTimer = setTimeout(async function () {
+          try {
+            var url = '/trademark/api/case/auto-desc?name=' + encodeURIComponent(name)
+              + '&color=0&image=' + (self.imageUrl ? '1' : '0');
+            var r = await fetch(url);
+            var d = await r.json();
+            if (d.ok && (!self.tmDesc || !self.tmDesc.trim())) {
+              self.tmDesc = d.desc;
+            }
+          } catch (e) {}
+        }, 500);
+      }
+    },
+
+    async generateTextImage() {
+      var name = (this.tmName || '').trim();
+      if (!name) { this.genError = '请先填写商标名称'; return; }
+      this.generatingTextImg = true;
+      this.genError = '';
+      this.textImgBBox = null;
+      try {
+        var cv = document.getElementById('textImgCanvas');
+        var ctx = cv.getContext('2d');
+        var findMaxFs = function(text, maxW, maxFs, minFs) {
+          var lo = minFs || 8, hi = maxFs || 240, best = lo;
+          while (lo <= hi) {
+            var mid = Math.floor((lo + hi) / 2);
+            ctx.font = 'bold ' + mid + 'px "Microsoft YaHei","PingFang SC","Heiti SC",sans-serif';
+            var w = ctx.measureText(text).width;
+            if (w <= maxW) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+          }
+          return best;
+        };
+        var lines = [name];
+        var fs = findMaxFs(name, 320, 240, 24);
+        if (fs < 40) {
+          var mid = Math.ceil(name.length / 2);
+          lines = [name.slice(0, mid), name.slice(mid)];
+          fs = 240;
+          for (var i = 0; i < lines.length; i++) {
+            fs = Math.min(fs, findMaxFs(lines[i], 320, 240, 8));
+          }
+          while (fs * 2 * 1.3 > 320 && fs > 8) { fs--; }
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 400, 400);
+        ctx.fillStyle = '#000000';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold ' + fs + 'px "Microsoft YaHei","PingFang SC","Heiti SC",sans-serif';
+        var l = 400, t = 400, r = 0, b = 0;
+        if (lines.length === 1) {
+          ctx.fillText(lines[0], 200, 200);
+          var w1 = ctx.measureText(lines[0]).width;
+          l = 200 - w1/2; r = 200 + w1/2; t = 200 - fs/2; b = 200 + fs/2;
+        } else {
+          var cy1 = 200 - fs * 0.65, cy2 = 200 + fs * 0.65;
+          ctx.fillText(lines[0], 200, cy1);
+          ctx.fillText(lines[1], 200, cy2);
+          var w0 = ctx.measureText(lines[0]).width, w2 = ctx.measureText(lines[1]).width;
+          var wmax = Math.max(w0, w2);
+          l = 200 - wmax/2; r = 200 + wmax/2;
+          t = cy1 - fs/2; b = cy2 + fs/2;
+        }
+        var bbox = [Math.round(l), Math.round(t), Math.round(r), Math.round(b)];
+        console.log('TEXTIMG fs=' + fs + ' lines=' + lines.length + ' bbox=[' + bbox.join(',') + ']');
+        this.textImgBBox = {fs: fs, lines: lines.length, bbox: bbox};
+        var blob = await new Promise(function (resolve) { cv.toBlob(resolve, 'image/jpeg', 0.92); });
+        var file = new File([blob], 'text_mark.jpg', {type: 'image/jpeg'});
+        await this.handleFile(file);
+        if (this.imageUrl && (!this.tmDesc || !this.tmDesc.trim())) {
+          this.tmDesc = '该商标文字为：' + name;
+        }
+      } catch (err) {
+        this.genError = '生成失败：' + (err.message || err);
+      } finally {
+        this.generatingTextImg = false;
+      }
+    },
+
+    async submitOrder() {
+      if (this.markType !== '图形' && !this.tmName.trim()) { this.toast = '请填写商标名称'; return; }
+      if (!this.image) {
+        this.toast = '请先上传商标图样';
+        var el = document.getElementById('tm-image-field');
+        if (el) el.scrollIntoView({behavior: 'smooth', block: 'center'});
+        return;
+      }
+      if (this.selectedGoods.length === 0) { this.toast = '请至少选择一个商品/服务项'; return; }
+
+      var catMap = {};
+      this.selectedGoods.forEach(function(g){
+        (catMap[g.category] = catMap[g.category] || []).push({code: g.code, name: g.name, similar_group: g.similar_group});
+      });
+      var categories = Object.keys(catMap).map(function(cat){ return {category: parseInt(cat), goods: catMap[cat]}; });
+
+      var payload = {
+        trademark_name: this.tmName.trim(),
+        mark_type: this.markType,
+        trademark_desc: this.tmDesc.trim(),
+        package: this.pkg,
+        fee_total: this.fee.total,
+        image: this.image,
+        contact_person: this.profile.contact_person || '',
+        contact_phone: this.profile.contact_phone || '',
+        categories: categories
+      };
+
+      this.submitting = true;
+      var r = await fetch('/trademark/api/portal/demand', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)
+      });
+      var d = await r.json();
+      this.submitting = false;
+      if (d.ok) {
+        this.toast = '订单已提交，顾问将尽快与您联系';
+        {% if user and user.role == 'admin' %}
+        setTimeout(function(){ location.href = '/trademark/'; }, 900);
+        {% else %}
+        setTimeout(function(){ location.href = '/trademark/customer/'; }, 900);
+        {% endif %}
+      } else {
+        this.toast = d.error || '提交失败';
+      }
+    },
+
+    showToast(msg) {
+      var self = this;
+      this.toast = msg;
+      clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(function(){ if (self.toast === msg) self.toast = ''; }, 3000);
     }
   };
 }

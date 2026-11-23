@@ -7,7 +7,12 @@ from functools import wraps
 from flask import request, redirect, url_for, make_response, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 
-SECRET = os.environ.get('TRADEMARK_SECRET', 'tiansheng-trademark-2026')
+SECRET = os.environ.get('TRADEMARK_SECRET', '')
+if not SECRET:
+    if os.environ.get('FLASK_DEBUG', '0') == '1' and os.environ.get('PRODUCTION', '0') != '1':
+        SECRET = 'tiansheng-trademark-2026-dev-only'
+    else:
+        raise RuntimeError('TRADEMARK_SECRET 环境变量未设置，拒绝启动。')
 TOKEN_DURATION = 24 * 3600  # 24 hours
 
 # 旧格式兼容：原始 SHA256（64位hex，无盐）。登录成功后自动升级为 werkzeug 格式。
@@ -117,3 +122,34 @@ def api_admin_required(f):
         request.current_user = payload
         return f(*args, **kwargs)
     return decorated
+
+
+def role_required(role):
+    """角色校验：未登录→登录页；角色不符→该角色自己的首页；相符→放行。
+    页面请求用 302 跳转（不给客户看 403 而误以为网站坏了）；API 请求返回 401/403 JSON。"""
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            is_api = '/api/' in request.path
+            token = request.cookies.get('trademark_token')
+            if not token:
+                if is_api:
+                    return jsonify({'error': '未登录'}), 401
+                return redirect(url_for('login_page'))
+            payload = verify_token(token)
+            if not payload:
+                if is_api:
+                    return jsonify({'error': '登录已过期'}), 401
+                resp = make_response(redirect(url_for('login_page')))
+                resp.delete_cookie('trademark_token')
+                return resp
+            if payload.get('role') != role:
+                if is_api:
+                    return jsonify({'error': '无权访问'}), 403
+                if payload.get('role') == 'client':
+                    return redirect(url_for('customer_home'))
+                return redirect(url_for('index'))
+            request.current_user = payload
+            return f(*args, **kwargs)
+        return decorated
+    return decorator
