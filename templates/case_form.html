@@ -119,7 +119,13 @@ body { color: #1F2937; }
             </div>
 
             <div class="col-span-2">
-              <label class="form-label">注册类别 <span class="required-star">*</span></label>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label class="form-label" style="margin:0">注册类别 <span class="required-star">*</span></label>
+                <button type="button" @click="suggestCategories()" :disabled="suggesting"
+                        style="font-size:0.75rem;padding:3px 10px;border-radius:5px;border:1px solid #f59e0b;color:#b45309;background:#fffbeb;cursor:pointer;">
+                  <span x-show="!suggesting">推荐类别</span><span x-show="suggesting">推荐中…</span>
+                </button>
+              </div>
               <div class="cat-cols" style="display:flex;gap:12px;margin-top:4px;">
                 <div style="flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:6px;">
                   <div style="font-weight:600;font-size:0.75rem;color:#1e40af;margin-bottom:4px;padding:0 4px;">1-18 类</div>
@@ -128,6 +134,8 @@ body { color: #1F2937; }
                       <label class="flex items-center gap-1 text-xs cursor-pointer" style="padding:3px 6px;border-radius:3px" :style="form.categories.includes(cat[0])?'background:#eff6ff':''">
                         <input type="checkbox" :value="cat[0]" x-model="form.categories" style="accent-color:var(--blue)" @change="syncCategories()">
                         <span x-text="'第'+cat[0]+'类 '+cat[1]" style="white-space:nowrap"></span>
+                        <span x-show="suggestedCats.indexOf(cat[0])>=0"
+                              style="font-size:10px;padding:0 4px;border:1px dashed #f59e0b;color:#b45309;background:#fffbeb;border-radius:3px;white-space:nowrap;">建议</span>
                       </label>
                     </template>
                   </div>
@@ -139,6 +147,8 @@ body { color: #1F2937; }
                       <label class="flex items-center gap-1 text-xs cursor-pointer" style="padding:3px 6px;border-radius:3px" :style="form.categories.includes(cat[0])?'background:#eff6ff':''">
                         <input type="checkbox" :value="cat[0]" x-model="form.categories" style="accent-color:var(--blue)" @change="syncCategories()">
                         <span x-text="'第'+cat[0]+'类 '+cat[1]" style="white-space:nowrap"></span>
+                        <span x-show="suggestedCats.indexOf(cat[0])>=0"
+                              style="font-size:10px;padding:0 4px;border:1px dashed #f59e0b;color:#b45309;background:#fffbeb;border-radius:3px;white-space:nowrap;">建议</span>
                       </label>
                     </template>
                   </div>
@@ -150,12 +160,14 @@ body { color: #1F2937; }
                       <label class="flex items-center gap-1 text-xs cursor-pointer" style="padding:3px 6px;border-radius:3px" :style="form.categories.includes(cat[0])?'background:#eff6ff':''">
                         <input type="checkbox" :value="cat[0]" x-model="form.categories" style="accent-color:var(--blue)" @change="syncCategories()">
                         <span x-text="'第'+cat[0]+'类 '+cat[1]" style="white-space:nowrap"></span>
+                        <span x-show="suggestedCats.indexOf(cat[0])>=0"
+                              style="font-size:10px;padding:0 4px;border:1px dashed #f59e0b;color:#b45309;background:#fffbeb;border-radius:3px;white-space:nowrap;">建议</span>
                       </label>
                     </template>
                   </div>
                 </div>
               </div>
-              <p class="form-hint">可多选，选择商标对应的全部类别</p>
+              <p class="form-hint">可多选，选择商标对应的全部类别<span x-show="suggestHint" x-text="'　·　'+suggestHint" style="color:#b45309;"></span></p>
             </div>
             <div>
               <label class="form-label">商标类型</label>
@@ -300,9 +312,36 @@ body { color: #1F2937; }
 function caseForm() {
   return {
     caseId: null, imageUrl: '', uploadError: '', clientAddress: '', generatingTextImg: false,
+    customerId: null,
     form: {case_no:'',applicant_name:'',applicant_address:'',trademark_name:'',categories:[],trademark_type:'普通',is_sound:0,is_3d:0,is_color:0,trademark_desc:'',applicant_type:'企业',credit_code:'',contact_person:'',contact_phone:'',fill_date:'',status:'draft',agent_org:'',agent_contact:'',agent_phone:'',zip_code:'130000'},
     saving: false, saved: '', templateHint: '', trademarkWarning: '', customerHint: '',
     syncCategories() {},
+    suggesting: false,
+    suggested: [],
+    suggestHint: '',
+    get suggestedCats() { return this.suggested.map(function (s) { return s.category; }); },
+    async suggestCategories() {
+      var self = this;
+      this.suggesting = true;
+      this.suggestHint = '';
+      try {
+        var q = '/trademark/api/category/suggest?name=' + encodeURIComponent(this.form.trademark_name || '');
+        if (this.customerId) q += '&customer_id=' + encodeURIComponent(this.customerId);
+        var r = await fetch(q, { credentials: 'same-origin' });
+        var d = await r.json();
+        if (d && d.ok && d.suggestions && d.suggestions.length) {
+          self.suggested = d.suggestions;
+          self.suggestHint = '已标出 ' + d.suggestions.length + ' 个建议，勾不勾由你决定';
+        } else {
+          self.suggested = [];
+          self.suggestHint = '没有可参考的建议，手动选即可';
+        }
+      } catch (e) {
+        self.suggested = [];
+        self.suggestHint = '推荐失败，请手动选择';
+      }
+      this.suggesting = false;
+    },
     ...regionMixin(),
     onAgentContactChange() {
       var map = {'罗望元':'18543125804','秦博':'15567078082'};
@@ -316,6 +355,7 @@ function caseForm() {
       this.initRegion(addrToParse);
       if (data) {
         this.caseId = data.id;
+        this.customerId = data.customer_id || null;
         ['case_no','applicant_name','applicant_address','trademark_name','trademark_type','is_sound','is_3d','is_color','trademark_desc','applicant_type','credit_code','contact_person','contact_phone','fill_date','status','trademark_image','agent_org','agent_contact','agent_phone','zip_code'].forEach(f => { if (data[f] !== undefined && data[f] !== null) this.form[f] = data[f]; });
         if (data.categories && data.categories.length) this.form.categories = data.categories;
         else if (data.category !== undefined && data.category !== null && data.category !== '') this.form.categories = [data.category];

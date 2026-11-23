@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 uploads/*
 *.db
+*.db-wal
+*.db-shm
 *.bak.*
 .bak*/
 .predeploy/

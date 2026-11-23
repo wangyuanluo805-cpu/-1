@@ -1570,6 +1570,61 @@ def api_case_save():
         db.close()
 
 
+@app.route('/trademark/api/category/suggest', methods=['GET'])
+@role_required('admin')
+def api_category_suggest():
+    '''按商标名称 + 同客户历史 + 全库常用，给出建议类别。纯建议，前端不自动勾选。'''
+    name = (request.args.get('name') or '').strip()
+    customer_id = request.args.get('customer_id', type=int)
+    db = get_db()
+    out = []
+    seen = set()
+
+    def add(cat, reason):
+        try:
+            c = int(cat)
+        except (TypeError, ValueError):
+            return
+        if 1 <= c <= 45 and c not in seen and len(out) < 6:
+            seen.add(c)
+            out.append({'category': c, 'reason': reason})
+
+    if customer_id:
+        rows = db.execute(
+            "SELECT cc.category AS category, COUNT(*) AS c FROM case_categories cc "
+            "JOIN cases c2 ON c2.id = cc.case_id WHERE c2.customer_id = ? "
+            "GROUP BY cc.category ORDER BY c DESC LIMIT 4", (customer_id,)).fetchall()
+        for r in rows:
+            add(r['category'], '同客户历史')
+
+    rules = [
+        ('食品|零食|饮料|茶|酒|餐饮', [29, 30, 32, 33, 43]),
+        ('服装|衣|鞋|帽|服饰', [25]),
+        ('科技|软件|网络|信息|数据|智能', [9, 42]),
+        ('商贸|贸易|销售|电商|百货', [35]),
+        ('医药|药|健康|医疗', [5, 44]),
+        ('教育|培训|学校|学院', [41]),
+        ('化妆|美容|护肤', [3, 44]),
+        ('机械|设备|制造|工业', [7]),
+        ('物流|运输|快递|仓储', [39]),
+        ('建筑|装修|工程', [37, 19]),
+        ('农业|种植|养殖', [31]),
+    ]
+    for pat, cats in rules:
+        if name and re.search(pat, name):
+            for c in cats:
+                add(c, '名称关键词')
+
+    if len(out) < 6:
+        rows = db.execute(
+            "SELECT category, COUNT(*) AS c FROM case_categories GROUP BY category ORDER BY c DESC LIMIT 3").fetchall()
+        for r in rows:
+            add(r['category'], '常用类别')
+
+    db.close()
+    return jsonify({'ok': True, 'suggestions': out})
+
+
 @app.route('/trademark/api/case/<int:case_id>/upload-image', methods=['POST'])
 @role_required('admin')
 def api_upload_image(case_id):
