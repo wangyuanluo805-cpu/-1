@@ -1076,6 +1076,64 @@ def case_detail(case_id):
                            user=user)
 
 
+@app.route('/trademark/api/case/<int:case_id>/goods-import-xlsx')
+@api_login_required
+def api_case_goods_import_xlsx(case_id):
+    """57ZC 导出「商标局网上申请系统」商品导入表。
+    列结构严格对齐官方模板（templates/导入商品信息模板.xlsx）：
+    序号 | 商品类别 | 类似群 | 商品名称，表头与样式不动，仅从第 2 行填数据。
+    """
+    user = request.current_user
+    db = get_db()
+    row = db.execute("SELECT * FROM cases WHERE id=?", (case_id,)).fetchone()
+    if not row:
+        db.close()
+        return jsonify({'ok': False, 'error': '案件不存在'}), 404
+    case = dict(row)
+    if not _case_access_allowed(db, case, user):
+        db.close()
+        return jsonify({'ok': False, 'error': '无权访问该案件'}), 403
+    items = db.execute(
+        "SELECT category, similar_group, goods_name FROM case_items "
+        "WHERE case_id=? ORDER BY category, sort_order, id", (case_id,)
+    ).fetchall()
+    db.close()
+    if not items:
+        return jsonify({'ok': False, 'error': '该案件还没有商品/服务项'}), 400
+
+    tpl_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'templates', '导入商品信息模板.xlsx')
+    if not os.path.isfile(tpl_path):
+        return jsonify({'ok': False, 'error': '导入模板文件缺失'}), 500
+
+    wb = openpyxl.load_workbook(tpl_path)
+    ws = wb['导入商品信息']
+    if ws.max_row > 1:
+        ws.delete_rows(2, ws.max_row - 1)   # 只留表头行
+
+    for i, it in enumerate(items, start=1):
+        r = i + 1
+        ws.cell(r, 1, i)
+        cat = it['category']
+        ws.cell(r, 2, int(cat) if str(cat).isdigit() else cat)
+        c3 = ws.cell(r, 3, str(it['similar_group'] or ''))
+        c3.number_format = '@'              # 文本格式，保住 0919 这类前导零
+        ws.cell(r, 4, str(it['goods_name'] or ''))
+        for c in (1, 2, 3, 4):
+            ws.cell(r, c).font = Font(name='宋体', size=14)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    case_no = (case.get('case_no') or 'case%d' % case_id).strip()
+    return send_file(
+        buf,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        as_attachment=True,
+        download_name='%s_导入商品信息.xlsx' % case_no,
+    )
+
+
 @app.route('/trademark/case/<int:case_id>/edit')
 @login_required
 def case_edit(case_id):

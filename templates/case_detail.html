@@ -35,6 +35,8 @@ a{color:inherit;}
 .card{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px;}
 .card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);}
 .card-header .title{font-size:16px;font-weight:700;color:var(--navy);}
+.hdr-dl{font-size:12.5px;color:var(--navy);border:1px solid var(--line);border-radius:6px;padding:5px 10px;text-decoration:none;background:#f8fafc;white-space:nowrap;}
+.hdr-dl:hover{background:#eef2f7;}
 .ord-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 20px;background:#f8fafc;border-bottom:1px solid var(--line);font-size:13px;color:#374151;}
 .ord-bar .ord-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:#94a3b8;}
 .ord-bar .ord-dot.pending{background:#C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.15);}
@@ -221,7 +223,12 @@ a{color:inherit;}
   </section>
 
   <section class="card">
-    <div class="card-header"><span class="title">已选商品清单</span></div>
+    <div class="card-header">
+      <span class="title">已选商品清单</span>
+      {% if item_groups %}
+      <a class="hdr-dl" href="/trademark/api/case/{{ case.id }}/goods-import-xlsx" title="按商标局网上申请系统模板生成，可直接导入">下载商品导入表</a>
+      {% endif %}
+    </div>
     <div class="body">
       {% if item_groups %}
         {% for g in item_groups %}
