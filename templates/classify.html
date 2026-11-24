@@ -354,6 +354,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
       <div class="reco-bar">
         <span class="t" x-show="recoIndustry">💡 根据您的行业「<b x-text="recoIndustry"></b>」，推荐以下保护类别
           <button type="button" class="reco-edit" @click="openIndustryEdit()">修改</button>
+          <button type="button" class="reco-edit" @click="clearAllSelection()" x-show="selectedGoods.length > 0">清空</button>
         </span>
         <span class="t" x-show="!recoIndustry">💡 点击类别下方商品前的勾选框，选择需要保护的商品/服务</span>
         <a href="javascript:void(0)" style="color:var(--blue);font-size:12px;text-decoration:none" @click="loadRecommend()">刷新推荐</a>
@@ -410,6 +411,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
           <input type="text" x-model="catSearch" placeholder="搜索类别 / 类似群..." @input="onCatSearch()">
         </div>
         <div class="gscroller" id="catScroll">
+          <div class="gempty" x-show="catSearchDebounced.trim() && !visibleCategories.length">没有匹配的类别，换个说法试试，或直接在右侧搜索商品</div>
           <template x-for="cat in visibleCategories" :key="cat.id">
             <div class="cat-node" :data-cat="cat.id" :class="{'cat-flash': flashCat===cat.id}">
               <div class="cat-row" :class="{active: activeCat===cat.id, faved: isFavorite(cat.id)}" @click="openCat(cat.id)">
@@ -970,6 +972,18 @@ function orderPage() {
     },
 
     clearGoods() { this.selectedGoods = []; },
+
+    clearAllSelection() {
+      if (!this.selectedGoods.length) return;
+      if (!confirm('确定清空已选的全部商品/服务项？此操作不可撤销。')) return;
+      this.selectedGoods = [];
+      this.catSearch = '';
+      this.catSearchDebounced = '';
+      this.catHits = [];
+      this.goodSearch = '';
+      this.searchResults = [];
+      this.searchHitCount = 0;
+    },
 
     _favKey() {
       return this.isAdmin ? 'trademark_fav_cats_admin' : 'trademark_fav_cats_client';
