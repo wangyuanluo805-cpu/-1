@@ -20,6 +20,27 @@ import secrets
 import datetime
 
 
+# ─── 57ZF 价格唯一真源（前端经 GET /trademark/api/pricing 取同一份口径）───
+PRICING = {
+    '标准': {'base': 800, 'extra': 80, 'included': 10},
+    '无忧': {'base': 1300, 'extra': 130, 'included': 10},
+}
+
+
+def _price_plan(package):
+    return PRICING['无忧'] if (package or '').strip() == '无忧' else PRICING['标准']
+
+
+def _calc_fee(package, cat_counts):
+    """cat_counts = {category: 项数}；只算不读写库。"""
+    plan = _price_plan(package)
+    total = 0.0
+    for n in (cat_counts or {}).values():
+        n = int(n or 0)
+        total += plan['base'] + max(0, n - plan['included']) * plan['extra']
+    return round(total, 2)
+
+
 # ─── 57X 登录失败限流（内存滑动窗口 + 失败审计，按 ip+username 组合）───
 _LOGIN_FAILS = {}          # key = "ip|username" -> [窗口内失败时间戳, ...]
 _LOGIN_LOCKED = {}         # key = "ip|username" -> 解锁时间戳
@@ -81,6 +102,12 @@ if not _secret:
     else:
         raise RuntimeError('TRADEMARK_SECRET 环境变量未设置，拒绝启动。生产环境请务必设置强随机密钥。')
 app.secret_key = _secret
+
+
+@app.route('/trademark/api/pricing')
+def api_pricing():
+    """57ZF 价格唯一真源（只读，无需登录）"""
+    return jsonify(PRICING)
 
 
 @app.after_request
@@ -429,19 +456,14 @@ def _auto_case_fee(db, case_id, fee_total, package='', mark_type='',
         item_count = db.execute(
             "SELECT COUNT(*) FROM case_items WHERE case_id=?", (case_id,)).fetchone()[0]
     # 57X 服务端金额复算（观察模式，仅审计不改金额）
-    # 口径来源 templates/classify.html get fee()：base=无忧?1300:800，每类含10项(included)，
-    # 超项 extra=无忧?130:80，total=Σ(类数*base)+Σ(max(0,每类项数-10)*extra)
-    _pkg = package or '标准'
-    _base = 1300 if _pkg == '无忧' else 800
-    _extra = 130 if _pkg == '无忧' else 80
-    _included = 10
+    # 57ZF 口径统一走 PRICING + _calc_fee（与 GET /trademark/api/pricing 同源）
+    _pkg = '无忧' if (package or '').strip() == '无忧' else '标准'
     _rows = db.execute(
         "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? GROUP BY category",
         (case_id,)).fetchall()
     _cat_count = len(_rows)
     _item_count = sum(r['c'] for r in _rows)
-    _extra_count = sum(max(0, r['c'] - _included) for r in _rows)
-    _expected = round(_cat_count * _base + _extra_count * _extra, 2)
+    _expected = _calc_fee(_pkg, {r['category']: r['c'] for r in _rows})
     # 57X-R3 守卫：无商品明细则无法复算（api_case_save 路径不写 case_items/case_categories），
     # 此时任何复算都是伪值，一律跳过审计，避免假差异污染 audit_log。
     _can_recalc = (_cat_count > 0 and _item_count > 0)
@@ -2503,10 +2525,35 @@ def api_portal_demand():
                 )
                 item_order += 1
 
-    # 客户下单：按前端提交的应付总额写一条应收（与建单同一事务）
-    # 57X-R2 补传提交时刻计数（取自本报文 categories / 已插入项数 item_order）
-    _payload_cat_count = len([c for c in categories if isinstance(c, dict) and c.get('category') is not None])
-    _auto_case_fee(db, case_id, fee_total, package, mark_type,
+    # 客户下单：57ZF 以 case_items 实库数据强制复算，前端值仅用于比对
+    _fee_rows = db.execute(
+        "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? GROUP BY category",
+        (case_id,)).fetchall()
+    cat_counts = {r['category']: r['c'] for r in _fee_rows}
+    server_total = _calc_fee(package, cat_counts)
+    try:
+        client_total = float(fee_total) if fee_total not in (None, '') else None
+    except (TypeError, ValueError):
+        client_total = None
+    if client_total is not None and abs(client_total - server_total) > 0.01:
+        db.rollback()
+        try:
+            db.execute(
+                "INSERT INTO audit_log (user_id, username, action, target_type, target_id, details) "
+                "VALUES (?,?,?,?,?,?)",
+                (user['user_id'], user.get('username', ''), '金额校验拒绝', 'case', 0,
+                 json.dumps({'传入值': round(client_total, 2), '复算值': server_total,
+                             '套餐': package, '类数': len(cat_counts),
+                             '项数': sum(cat_counts.values())}, ensure_ascii=False)))
+            db.commit()
+        except Exception:
+            pass
+        db.close()
+        return jsonify({'ok': False, 'code': 'PRICE_MISMATCH',
+                        'error': '价格已更新，请确认后重新提交',
+                        'server_total': server_total}), 400
+    _payload_cat_count = len(cat_counts)
+    _auto_case_fee(db, case_id, server_total, package, mark_type,
                    cat_count=_payload_cat_count, item_count=item_order)
 
     # 56C1 双写：案件照旧生成，额外留一条待接单订单（同一事务，不改动上面任何建单逻辑）
@@ -2515,10 +2562,10 @@ def api_portal_demand():
     order_subject = trademark_name or ('（图形商标）' if mark_type == '图形' else '')
     db.execute(
         "INSERT INTO orders (order_no, customer_id, case_id, case_type, subject, categories, "
-        "remark, source, status, created_at, updated_at) "
-        "VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
+        "remark, source, status, amount, created_at, updated_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
         (next_order_no(db), customer_id, case_id, 'new', order_subject, cat_list,
-         (data.get('remark') or '').strip(), 'self', 'pending')
+         (data.get('remark') or '').strip(), 'self', 'pending', server_total)
     )
 
     # 指令57C 客户提交：写状态流转日志（to_status='submitted' note='客户提交'）

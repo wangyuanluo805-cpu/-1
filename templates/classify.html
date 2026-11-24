@@ -565,6 +565,9 @@ function orderPage() {
     textImgBBox: null,
     _descTimer: null,
     pkg: '普通',
+    pricing: null,          // 57ZF 服务端价格表（GET /trademark/api/pricing）
+    _feeOverride: null,     // 57ZF 服务端复算总额覆盖（仅 PRICE_MISMATCH 自愈时使用）
+    _pricingSynced: false,
 
     // 选类（56B 三级：类别 → 类似群 → 商品）
     activeCat: null,
@@ -614,6 +617,13 @@ function orderPage() {
       var self = this;
       this.loadFavorites();
       fetch('/trademark/api/group-names').then(function(r){return r.json();}).then(function(d){ self.groupNames = d; });
+      // 57ZF 价格表：成功则覆盖本地常量，失败静默保留本地常量，不阻断下单
+      fetch('/trademark/api/pricing').then(function(r){return r.json();}).then(function(d){
+        if (d && d['标准'] && d['无忧'] &&
+            typeof d['标准'].base === 'number' && typeof d['无忧'].base === 'number') {
+          self.pricing = d;
+        }
+      }).catch(function(){});
       window.addEventListener('scroll', function(){ if (self.tip) self.positionTip(); }, true);
       window.addEventListener('resize', function(){ if (self.tip) self.positionTip(); });
       if (window.ResizeObserver) {
@@ -1125,12 +1135,19 @@ function orderPage() {
       this.showToast(msg);
     },
 
+    planPrice(pkg) {
+      var fallback = { '标准': {base: 800, extra: 80, included: 10},
+                       '无忧': {base: 1300, extra: 130, included: 10} };
+      var P = this.pricing || fallback;
+      return P[pkg === '无忧' ? '无忧' : '标准'] || fallback[pkg === '无忧' ? '无忧' : '标准'];
+    },
+
     includedCount() {
-      return 10;
+      return this.planPrice(this.pkg).included || 10;
     },
 
     extraPrice() {
-      return this.pkg === '无忧' ? 130 : 80;
+      return this.planPrice(this.pkg).extra;
     },
 
     quotaText(n) {
@@ -1153,10 +1170,10 @@ function orderPage() {
     },
 
     get fee() {
-      var isWorry = this.pkg === '无忧';
-      var base = isWorry ? 1300 : 800;
-      var included = this.includedCount();
-      var extra = isWorry ? 130 : 80;
+      var plan = this.planPrice(this.pkg);
+      var base = plan.base;
+      var included = plan.included || 10;
+      var extra = plan.extra;
       var catMap = {};
       this.selectedGoods.forEach(function(g){ (catMap[g.category] = catMap[g.category] || []).push(g); });
       var catCount = Object.keys(catMap).length;
@@ -1168,9 +1185,11 @@ function orderPage() {
         if (n > included) extraCount += (n - included);
       });
       var extraTotal = extraCount * extra;
+      var total = baseTotal + extraTotal;
+      if (this._feeOverride != null) total = this._feeOverride;   // 57ZF 服务端复算总额优先
       return {catCount: catCount, itemCount: itemCount, base: baseTotal,
               extra: extraTotal, extraCount: extraCount, extraPrice: extra,
-              capacity: Math.max(10, catCount * included), total: baseTotal + extraTotal};
+              capacity: Math.max(10, catCount * included), total: total};
     },
 
     async uploadImage(e) {
@@ -1369,6 +1388,12 @@ function orderPage() {
         {% else %}
         setTimeout(function(){ location.href = '/trademark/customer/'; }, 900);
         {% endif %}
+      } else if (r.status === 400 && d.code === 'PRICE_MISMATCH' &&
+                 typeof d.server_total === 'number') {
+        // 57ZF 自愈：用服务端复算总额覆盖结算条，保留已选商品与表单，用户确认后重提
+        this._feeOverride = d.server_total;
+        this._pricingSynced = true;
+        this.showToast('价格已更新为 ¥' + d.server_total + '，请确认后重新提交');
       } else {
         this.toast = d.error || '提交失败';
       }
