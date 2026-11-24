@@ -463,7 +463,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
                         <input type="checkbox" :checked="isSelected(g.code, g.category)" @click.stop>
                         <span class="code" x-text="g.code"></span>
                         <span class="nm" x-html="hl(g.name, goodSearch)"></span>
-                        <i class="tag" x-show="tagOf(g.code)" :title="tagTitle(g.code)" x-text="tagOf(g.code)"></i>
                       </div>
                     </template>
                   </div>
