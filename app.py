@@ -3988,6 +3988,25 @@ def api_goods_search():
     return jsonify({'total': total, 'items': items})
 
 
+@app.route('/trademark/api/goods/category-hits')
+@api_login_required
+def api_goods_category_hits():
+    """按商品/服务名称反查命中的类别（类别搜索、关键词选类共用）"""
+    q = (request.args.get('q') or '').strip()
+    if not q:
+        return jsonify({'hits': []})
+    limit = request.args.get('limit', default=20, type=int)
+    limit = max(1, min(limit or 20, 50))
+    db = get_db()
+    rows = db.execute(
+        "SELECT category, COUNT(*) AS cnt FROM goods WHERE name LIKE ? "
+        "GROUP BY category ORDER BY cnt DESC LIMIT ?",
+        ('%' + q + '%', limit)
+    ).fetchall()
+    db.close()
+    return jsonify({'hits': [{'category': r['category'], 'count': r['cnt']} for r in rows]})
+
+
 @app.route('/trademark/api/group-names')
 @api_login_required
 def api_group_names():

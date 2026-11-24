@@ -81,6 +81,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .reco-edit-opt{padding:8px 10px;border-radius:10px;font-size:13px;color:#374151;cursor:pointer;}
 .reco-edit-opt:hover{background:#f3f4f6;}
 .reco-edit-opt.on{background:#0B2A4A;color:#fff;font-weight:600;}
+.reco-kw{width:100%;padding:7px 10px;border:1px solid #e5e7eb;border-radius:8px;font-size:12.5px;margin-bottom:8px;outline:none;}
+.reco-kw:focus{border-color:#0B2A4A;}
+.reco-kw-list{max-height:170px;overflow:auto;margin-bottom:8px;border-bottom:1px dashed #e5e7eb;padding-bottom:6px;}
+.reco-kw-cnt{font-size:11px;color:#b45309;margin-left:6px;}
+.cat-hit{font-size:10.5px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap;}
 .reco-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #f3f4f6;}
 .reco-edit-actions button{padding:6px 16px;border-radius:10px;font-size:13px;cursor:pointer;}
 .reco-edit-cancel{background:#fff;border:1px solid #d8dee9;color:#374151;}
@@ -356,6 +361,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
       <div class="reco-edit-pop" x-show="showIndustryEdit" x-cloak
            @click.away="closeIndustryEdit()" @keydown.escape.window="closeIndustryEdit()">
         <div class="pop-title">选择您的行业</div>
+        <input type="text" class="reco-kw" x-model="industryKeyword" @input.debounce.300ms="searchKwCats()" placeholder="或输入商品/服务名称，如「牛奶」">
+        <div class="reco-kw-list" x-show="kwCats.length" x-cloak>
+          <template x-for="h in kwCats" :key="'kw' + h.category">
+            <div class="reco-edit-opt" @click="pickKwCat(h.category)">
+              <span x-text="'第' + h.category + '类 ' + catName(h.category)"></span>
+              <span class="reco-kw-cnt" x-text="'命中 ' + h.count + ' 项'"></span>
+            </div>
+          </template>
+        </div>
         <div class="reco-edit-list">
           <template x-for="ind in industries" :key="ind">
             <div class="reco-edit-opt" :class="{on: industryDraft===ind}" @click="industryDraft=ind" x-text="ind"></div>
@@ -401,6 +415,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
               <div class="cat-row" :class="{active: activeCat===cat.id, faved: isFavorite(cat.id)}" @click="openCat(cat.id)">
                 <span class="cat-num">第<span x-text="cat.id"></span>类</span>
                 <span class="cat-name" x-text="cat.name"></span>
+                <span class="cat-hit" x-show="catHitCount(cat.id) > 0" x-text="'命中 ' + catHitCount(cat.id) + ' 项'"></span>
                 <span class="cat-sel" x-show="catSelCount(cat.id) > 0" x-text="catSelCount(cat.id) + ' 项'"></span>
                 <button type="button" class="cat-pick" @click.stop="addWholeCategory(cat.id)" :disabled="catSelCount(cat.id) >= includedCount()" x-text="catSelCount(cat.id) === 0 ? '+ 选本类' : (catSelCount(cat.id) >= includedCount() ? ('已选 ' + catSelCount(cat.id) + ' 项') : ('已选 ' + catSelCount(cat.id) + ' 项 · 点此补齐'))"></button>
                 <button type="button" class="cat-fav" :class="{on: isFavorite(cat.id)}" @click.stop="toggleFavorite(cat.id)" :title="isFavorite(cat.id) ? '取消常用类别' : '设为常用类别'" x-text="isFavorite(cat.id) ? '★' : '☆'"></button>
@@ -435,7 +450,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
         </div>
         <div class="gtag-note" x-show="showTagHelp" x-cloak>「增补」= 商标局区分表中我国特有商品，可正常申报；「扩展」= 本平台为方便检索补充的常用词，非商标局标准名称，报送前建议替换为标准名称。</div>
         <div class="gsearch">
-          <input type="text" x-model="goodSearch" @input="onGoodSearch()" placeholder="搜索本类商品名称 / 编码">
+          <input type="text" x-model="goodSearch" @input="onGoodSearch()" placeholder="输入商品名称或编码，全库搜索">
         </div>
         <div class="gscroller" id="goodScroll">
           <div class="gempty" x-show="!activeCat && !goodSearch.trim()">← 先选择类别</div>
@@ -551,6 +566,9 @@ function orderPage() {
     mobileStep: 'cat',
     catSearch: '',
     catSearchDebounced: '',
+    catHits: [],
+    industryKeyword: '',
+    kwCats: [],
     currentGroups: [],
     groupGoods: {},     // 响应式：当前类似群商品（按群号缓存）
     goodSearch: '',
@@ -623,7 +641,26 @@ function orderPage() {
 
     openIndustryEdit() {
       this.industryDraft = this.recoIndustry;
+      this.industryKeyword = '';
+      this.kwCats = [];
       this.showIndustryEdit = true;
+    },
+
+    async searchKwCats() {
+      var q = (this.industryKeyword || '').trim();
+      if (!q) { this.kwCats = []; return; }
+      try {
+        var r = await fetch('/trademark/api/goods/category-hits?q=' + encodeURIComponent(q) + '&limit=12');
+        var d = await r.json();
+        this.kwCats = (d && d.hits) || [];
+      } catch (e) { this.kwCats = []; }
+    },
+
+    pickKwCat(cat) {
+      this.kwCats = [];
+      this.industryKeyword = '';
+      this.showIndustryEdit = false;
+      this.navigateToCat(cat);
     },
 
     closeIndustryEdit() {
@@ -653,21 +690,46 @@ function orderPage() {
 
     get visibleCategories() {
       var self = this;
-      if (!this.catSearchDebounced.trim()) return this.categories;
       var q = this.catSearchDebounced.trim().toLowerCase();
-      return this.categories.filter(function(c){
+      if (!q) return this.categories;
+      var base = this.categories.filter(function(c){
         if (String(c.id).indexOf(q) !== -1) return true;
         if (c.name.toLowerCase().indexOf(q) !== -1) return true;
         var grps = window.GROUPS_CACHE[c.id] || [];
         return grps.some(function(g){ return g.code.indexOf(q) !== -1; });
       });
+      var hits = this.catHits || [];
+      if (!hits.length) return base;
+      var seen = {};
+      var out = [];
+      hits.forEach(function(h){
+        var c = self.categories.find(function(x){ return x.id === h.category; });
+        if (c && !seen[c.id]) { seen[c.id] = 1; out.push(c); }
+      });
+      base.forEach(function(c){ if (!seen[c.id]) { seen[c.id] = 1; out.push(c); } });
+      return out;
+    },
+
+    catHitCount(id) {
+      var hits = this.catHits || [];
+      for (var i = 0; i < hits.length; i++) { if (hits[i].category === id) return hits[i].count; }
+      return 0;
     },
 
     onCatSearch() {
-      // 300ms 防抖后再过滤，避免每敲一字触发全量重算
+      // 300ms 防抖：先本地匹配类名/群号，再按商品名反查类别
       clearTimeout(this._catSearchTimer);
       var self = this;
-      this._catSearchTimer = setTimeout(function(){ self.catSearchDebounced = self.catSearch; }, 300);
+      this._catSearchTimer = setTimeout(async function(){
+        self.catSearchDebounced = self.catSearch;
+        var q = self.catSearch.trim();
+        if (!q) { self.catHits = []; return; }
+        try {
+          var r = await fetch('/trademark/api/goods/category-hits?q=' + encodeURIComponent(q) + '&limit=30');
+          var d = await r.json();
+          self.catHits = (d && d.hits) || [];
+        } catch (e) { self.catHits = []; }
+      }, 300);
     },
 
     async openCat(catId) {
