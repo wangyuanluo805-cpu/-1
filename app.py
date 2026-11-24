@@ -3940,7 +3940,7 @@ def api_goods_groups():
 
 
 @app.route('/trademark/api/goods/search')
-@role_required('admin')
+@api_login_required
 def api_goods_search():
     """跨类商品检索：名称模糊 + 编码前缀，按 (类别, 编码) 合并别名"""
     q = (request.args.get('q') or '').strip()

@@ -439,17 +439,34 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
           <span class="hit" x-show="goodSearch.trim()" x-text="'命中 ' + searchHitCount + ' 项'"></span>
         </div>
         <div class="gscroller" id="goodScroll">
-          <div class="gempty" x-show="!activeCat">← 先选择类别</div>
+          <div class="gempty" x-show="!activeCat && !goodSearch.trim()">← 先选择类别</div>
           <div class="gempty" x-show="activeCat && !activeGroup && !goodSearch.trim()">← 先选择类似群</div>
           <div class="gempty" x-show="goodSearch.trim() && !searchHitCount">未找到匹配商品</div>
-          <template x-for="g in visibleGoods" :key="g.category + '|' + g.code">
-            <div class="good-row" @click="toggleGoods(g)">
-              <input type="checkbox" :checked="isSelected(g.code, g.category)" @click.stop>
-              <span class="code" x-text="g.code"></span>
-              <span class="nm" x-html="hl(g.name, goodSearch)"></span>
-              <i class="tag" x-show="tagOf(g.code)" :title="tagTitle(g.code)" x-text="tagOf(g.code)"></i>
-            </div>
-          </template>
+          <div x-show="!goodSearch.trim()">
+            <template x-for="g in visibleGoods" :key="g.category + '|' + g.code">
+              <div class="good-row" @click="toggleGoods(g)">
+                <input type="checkbox" :checked="isSelected(g.code, g.category)" @click.stop>
+                <span class="code" x-text="g.code"></span>
+                <span class="nm" x-html="hl(g.name, goodSearch)"></span>
+                <i class="tag" x-show="tagOf(g.code)" :title="tagTitle(g.code)" x-text="tagOf(g.code)"></i>
+              </div>
+            </template>
+          </div>
+          <div x-show="goodSearch.trim()">
+            <template x-for="gc in searchGroups" :key="'sg'+gc.cat">
+              <div class="sg-block" style="margin:6px 0;">
+                <div class="sg-head" style="font-weight:600;font-size:0.78rem;color:#1e40af;padding:4px 6px;background:#eff6ff;border-radius:4px;position:sticky;top:0;"><span x-text="'第 '+gc.cat+' 类 · '+gc.catName"></span>（命中 <span x-text="gc.count"></span> 项）</div>
+                <template x-for="g in gc.items" :key="g.category + '|' + g.code">
+                  <div class="good-row" @click="toggleGoods(g)">
+                    <input type="checkbox" :checked="isSelected(g.code, g.category)" @click.stop>
+                    <span class="code" x-text="g.code"></span>
+                    <span class="nm" x-html="hl(g.name, goodSearch)"></span>
+                    <i class="tag" x-show="tagOf(g.code)" :title="tagTitle(g.code)" x-text="tagOf(g.code)"></i>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -789,6 +806,22 @@ function orderPage() {
       if (this.goodSearch.trim()) return this.searchResults;
       return (this.activeGroup && this.groupGoods[this.activeGroup]) || [];
     },
+    get searchGroups() {
+      var arr = this.searchResults || [];
+      var map = {};
+      for (var i = 0; i < arr.length; i++) {
+        var g = arr[i];
+        var cc = parseInt(g.category);
+        if (!map[cc]) map[cc] = {cat: String(cc).padStart(2, '0'), catName: '', items: [], count: 0};
+        map[cc].items.push(g);
+        map[cc].count++;
+      }
+      var self = this;
+      return Object.keys(map).map(Number).sort(function(a, b){ return a - b; }).map(function(k){
+        map[k].catName = self.catName(k);
+        return map[k];
+      });
+    },
 
     groupSelCount(code) {
       var cat = parseInt(this.activeCat);
@@ -835,22 +868,12 @@ function orderPage() {
 
     async runGoodSearch() {
       var q = (this.goodSearch || '').trim();
-      if (!q || !this.activeCat) { this.searchResults = []; this.searchHitCount = 0; return; }
-      var cat = this.activeCat;
-      var list = window.CAT_GOODS_CACHE[cat];
-      if (!list) {
-        var r = await fetch('/trademark/api/goods?category=' + cat);
-        list = await r.json();
-        window.CAT_GOODS_CACHE[cat] = list || [];
-      }
-      if (this.activeCat !== cat || (this.goodSearch || '').trim() !== q) return;
-      var ql = q.toLowerCase();
-      var hits = this.mergeByCode(list || []).filter(function(g){
-        var hay = (String(g.name || '') + ' ' + (g.aliases || []).join(' ')).toLowerCase();
-        return hay.indexOf(ql) !== -1 || String(g.code || '').indexOf(q) !== -1;
-      });
-      this.searchResults = hits;
-      this.searchHitCount = hits.length;
+      if (!q) { this.searchResults = []; this.searchHitCount = 0; return; }
+      var r = await fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q) + '&limit=200');
+      var d = await r.json();
+      if ((this.goodSearch || '').trim() !== q) return;
+      this.searchResults = (d && d.items) || [];
+      this.searchHitCount = (d && d.total) || 0;
     },
 
     scrollToSelected() {
