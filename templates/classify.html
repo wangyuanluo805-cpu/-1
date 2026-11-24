@@ -433,7 +433,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
           <button type="button" class="gtag-help" @click="showTagHelp=!showTagHelp">标记说明</button>
           <span class="sub" x-text="'已选 ' + (activeGroup ? groupSelCount(activeGroup) : 0) + ' 项'"></span>
         </div>
-        <div class="gtag-note" x-show="showTagHelp" x-cloak>「增补」= 商标局后续补充的非规范商品，需人工确认可接受性；「表外」= 不在官方类似群清单内的商品，审查风险较高。</div>
+        <div class="gtag-note" x-show="showTagHelp" x-cloak>「增补」= 商标局区分表中我国特有商品，可正常申报；「扩展」= 本平台为方便检索补充的常用词，非商标局标准名称，报送前建议替换为标准名称。</div>
         <div class="gsearch">
           <input type="text" x-model="goodSearch" @input="onGoodSearch()" placeholder="搜索本类商品名称 / 编码">
           <span class="hit" x-show="goodSearch.trim()" x-text="'命中 ' + searchHitCount + ' 项'"></span>
@@ -800,13 +800,13 @@ function orderPage() {
 
     tagOf(code) {
       var c = String(code || '');
-      return c.charAt(0) === 'C' ? '增补' : (c.charAt(0) === 'N' ? '表外' : '');
+      return c.charAt(0) === 'C' ? '增补' : (c.charAt(0) === 'N' ? '扩展' : '');
     },
 
     tagTitle(code) {
       return this.tagOf(code) === '增补'
-        ? '增补：商标局后续补充的非规范商品，需人工确认可接受性'
-        : '表外：不在官方类似群清单内的商品，审查风险较高';
+        ? '增补：商标局区分表中我国特有商品，可正常申报'
+        : '扩展：本平台为方便检索补充的常用词，非商标局标准名称，报送前建议替换为标准名称';
     },
 
     escHtml(s) {
