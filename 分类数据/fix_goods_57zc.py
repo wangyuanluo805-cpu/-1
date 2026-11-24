@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-57ZC 商品分类库修复脚本  v1
+57ZC 商品分类库修复脚本  v2（经 57ZD / 57ZE 两次事故修正）
 基准：CNIPA 官方《尼斯分类 NCL13-2026 中日韩类似群编码对照表》
 用途：把 goods 表与官方 2026 版对齐
 用法：python3 fix_goods_57zc.py --dry-run      # 只打印，不改库
       python3 fix_goods_57zc.py --apply        # 备份后执行
-固定脚本，请勿改写逻辑。
+
+⚠ 三处安全阀（勿删）：
+   1) 去重只删「同群 + 同码 + 同名」，跨群保护项永不删（57ZD 误删 132 行）；
+   2) 自动改名默认禁用，国际尼斯 BasicNo 与中国区分表编码不等价（57ZE 28 类错位）；
+      确需改名时显式加 --allow-rename；
+   3) 补缺时「同群同名已存在」一律跳过（防国际表新旧双编码重复入库）。
 """
 import sys, os, re, shutil, sqlite3, collections, datetime
 import openpyxl
@@ -48,12 +53,28 @@ for rid, cat, grp, code, name, isstd in rows:
     dbname[(cls, norm(name))].add(str(grp).strip())
 
 # ---------- 1 同名重复（真脏，删多余行） ----------
+# 【57ZD 事故修正 · 必须保留】判重键必须是「编码 + 名称 + 类似群」三元组。
+# 旧版只按（类别, 编码）分组、名称一致就删，把官方「跨群保护」项
+# （同码同名同时列在多个类似群，例如 080072 手动的手工具 横跨 0801-0810）
+# 当成脏数据删掉 132 行。跨群同名是合法数据，任何情况都不许删。
 to_delete = []
 for k, lst in dbk.items():
-    if len(lst) > 1 and len({norm(x[2]) for x in lst}) == 1:
-        to_delete += [x[0] for x in lst[1:]]
+    if len(lst) > 1:
+        seen = set()
+        for rid, grp, name in lst:
+            sig = (norm(name), str(grp).strip())
+            if sig in seen:
+                to_delete.append(rid)        # 同群 + 同码 + 同名 → 真重复
+            else:
+                seen.add(sig)
 
 # ---------- 2 编码错位/更正（两步法防撞车） ----------
+# 【57ZE 事故修正 · 默认关闭】官方《中日韩对照表》用的是国际尼斯 BasicNo，
+# 与中国《类似商品和服务区分表》的编码并非一一对应（第 28 类 280240-280252
+# 中国表与国际表整段错位一位、34 类 340001/340002 对调）。按国际表反查编码
+# 改名会把正确数据改成错位数据。因此自动改名默认禁用，仅在人工确认后用
+# --allow-rename 显式开启。
+allow_rename = '--allow-rename' in sys.argv
 rename_pairs = []
 for rid, cat, grp, code, name, isstd in rows:
     c = str(code).strip(); cls = str(cat).zfill(2)
@@ -66,7 +87,7 @@ for rid, cat, grp, code, name, isstd in rows:
     if not ok:
         continue
     tgt_code, tgt_grp = ok[0]
-    if c != tgt_code and re.fullmatch(r'\d{6}', tgt_code):
+    if c != tgt_code and re.fullmatch(r'\d{6}', tgt_code) and allow_rename:
         rename_pairs.append((rid, cls, c, tgt_code, name, str(grp).strip(), tgt_grp))
 
 # ---------- 3 相似群真错（官方单群、库单行、值合法） ----------
@@ -86,14 +107,20 @@ for rid, cat, grp, code, name, isstd in rows:
 
 # ---------- 4 补缺（官方接受但库没有） ----------
 # 注意：编码更正(rename)会把已有行搬到目标编码，这些目标键不能被重复 INSERT
+# 【57ZE 事故修正】同群同名已在库中存在的键不再补 —— 国际表存在「新旧双编码
+# 并存」（例：硅藻土 010371 与 010632 同群同名），无脑补会把同一商品插两遍；
+# 也避免像 28 类 280243 回力镖那样把中国表根本没有的编码补进库。
 rename_targets = set((p[1], p[3]) for p in rename_pairs)
 missing = []
 for k, v in off.items():
     if k in dbk or k in rename_targets:
         continue
     best = [x for x in v if x[2] == '○']
-    if best:
-        missing.append((k[0], best[0][1], k[1], best[0][0]))
+    if not best:
+        continue
+    if best[0][1] in dbname.get((k[0], norm(best[0][0])), set()):
+        continue                       # 同群同名已存在，跳过
+    missing.append((k[0], best[0][1], k[1], best[0][0]))
 
 # ---------- 5 is_standard 回填规则 ----------
 def want_std(cat, code):
@@ -118,7 +145,7 @@ print('57ZC 商品库修复  |  基准 NCL13-2026 官方  |  %s' % ('APPLY' if A
 print('=' * 56)
 print('库现有行数            : %d' % len(rows))
 print('1 同名重复 待删行     : %d（涉及 %d 个编码键）' % (len(to_delete), len({(str(r[1]).zfill(2), str(r[3]).strip()) for r in rows if r[0] in to_delete})))
-print('2 编码错位/更正 条    : %d' % len(rename_pairs))
+print('2 编码更正 条          : %d（自动改名%s）' % (len(rename_pairs), '已开启' if allow_rename else '默认关闭，需 --allow-rename'))
 for p in rename_pairs:
     print('     %s %s -> %s  %s' % (p[1], p[2], p[3], p[4]))
 print('3 相似群错 条         : %d' % len(fix_grp))
