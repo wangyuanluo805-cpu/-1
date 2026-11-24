@@ -26,7 +26,7 @@ def _load_env():
 
 _load_env()
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trademark.db')
+DB_PATH = os.environ.get('TM_DB') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trademark.db')
 WEBHOOK_URL = os.environ.get('WECHAT_RENEWAL_WEBHOOK', '')
 
 if not WEBHOOK_URL:

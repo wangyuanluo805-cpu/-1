@@ -1245,6 +1245,18 @@ def api_poa_generate():
                      as_attachment=True, download_name='商标代理委托书.docx')
 
 
+@app.route('/trademark/confirm')
+def legacy_confirm_entry():
+    """历史孤立模板入口 → 案件列表（现行路径 /trademark/case/<id>/confirm）"""
+    return redirect('/trademark/cases')
+
+
+@app.route('/trademark/goods_select')
+def legacy_goods_select_entry():
+    """历史孤立模板入口 → 分类下单页（现行路径 /trademark/case/<id>/goods）"""
+    return redirect('/trademark/classify')
+
+
 @app.route('/trademark/case/<int:case_id>/goods')
 @login_required
 def goods_select(case_id):
@@ -1429,7 +1441,7 @@ def api_case_save():
             if provided:
                 provided_enc = _encrypt_case_creds(provided)
                 sets = ', '.join(f'{f}=?' for f in provided)
-                db.execute(f'UPDATE cases SET {sets} WHERE id=?', (*[provided_enc[f] for f in provided], case_id))
+                db.execute(f'UPDATE cases SET {sets}, updated_at=CURRENT_TIMESTAMP WHERE id=?', (*[provided_enc[f] for f in provided], case_id))
             values = provided
             new_id = case_id
         else:

@@ -5,7 +5,7 @@ import datetime
 
 from utils.crypto import encrypt_field, decrypt_field, lookup_hash
 
-DB_PATH = os.path.join(os.path.dirname(__file__), 'trademark.db')
+DB_PATH = os.environ.get('TM_DB') or os.path.join(os.path.dirname(__file__), 'trademark.db')
 
 
 def get_db():

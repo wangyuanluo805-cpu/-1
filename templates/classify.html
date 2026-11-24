@@ -430,7 +430,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
       <div class="gcol gcol-good" id="colGood">
         <div class="gcol-head">
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" x-text="activeGroup ? (activeGroup + ' ' + groupName(activeGroup)) : '商品项'"></span>
-          <button type="button" class="gtag-help" @click="showTagHelp=!showTagHelp()">标记说明</button>
+          <button type="button" class="gtag-help" @click="showTagHelp=!showTagHelp">标记说明</button>
           <span class="sub" x-text="'已选 ' + (activeGroup ? groupSelCount(activeGroup) : 0) + ' 项'"></span>
         </div>
         <div class="gtag-note" x-show="showTagHelp" x-cloak>「增补」= 商标局后续补充的非规范商品，需人工确认可接受性；「表外」= 不在官方类似群清单内的商品，审查风险较高。</div>
