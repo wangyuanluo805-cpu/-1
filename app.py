@@ -3948,7 +3948,7 @@ def api_goods_search():
         return jsonify({'total': 0, 'items': []})
     category = request.args.get('category', type=int)
     limit = request.args.get('limit', default=50, type=int)
-    limit = max(1, min(limit or 50, 200))
+    limit = max(1, min(limit or 50, 5000))
     conds = ["(name LIKE ? OR code LIKE ?)"]
     params = ['%' + q + '%', q + '%']
     if category:
@@ -3965,29 +3965,14 @@ def api_goods_search():
         " ORDER BY category, similar_group, code, name",
         params
     ).fetchall()
-    keys = []
-    seen = set()
-    for r in rows:
-        key = (r['category'], r['code'])
-        if key not in seen:
-            seen.add(key)
-            keys.append(key)
-    keys = keys[:limit]
-    if not keys:
-        db.close()
-        return jsonify({'total': total, 'items': []})
-    key_clause = " OR ".join(["(category=? AND code=?)"] * len(keys))
-    key_params = [v for k in keys for v in k]
-    group_rows = db.execute(
-        "SELECT category, similar_group, code, name, is_standard FROM goods WHERE " + key_clause +
-        " ORDER BY category, similar_group, code, name",
-        key_params
-    ).fetchall()
     db.close()
     merged = {}
-    for r in group_rows:
+    order = []
+    for r in rows:
         key = (r['category'], r['code'])
         if key not in merged:
+            if len(order) >= limit:
+                continue
             merged[key] = {
                 'category': r['category'],
                 'similar_group': r['similar_group'],
@@ -3996,9 +3981,10 @@ def api_goods_search():
                 'is_standard': r['is_standard'],
                 'aliases': []
             }
+            order.append(key)
         elif r['name'] != merged[key]['name'] and r['name'] not in merged[key]['aliases']:
             merged[key]['aliases'].append(r['name'])
-    items = [merged[k] for k in keys if k in merged]
+    items = [merged[k] for k in order]
     return jsonify({'total': total, 'items': items})
 
 

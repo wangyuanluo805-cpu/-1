@@ -436,7 +436,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
         <div class="gtag-note" x-show="showTagHelp" x-cloak>「增补」= 商标局区分表中我国特有商品，可正常申报；「扩展」= 本平台为方便检索补充的常用词，非商标局标准名称，报送前建议替换为标准名称。</div>
         <div class="gsearch">
           <input type="text" x-model="goodSearch" @input="onGoodSearch()" placeholder="搜索本类商品名称 / 编码">
-          <span class="hit" x-show="goodSearch.trim()" x-text="'命中 ' + searchHitCount + ' 项'"></span>
         </div>
         <div class="gscroller" id="goodScroll">
           <div class="gempty" x-show="!activeCat && !goodSearch.trim()">← 先选择类别</div>
@@ -453,16 +452,20 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
             </template>
           </div>
           <div x-show="goodSearch.trim()">
-            <div class="sg-tip" x-show="searchHitCount > searchResults.length" style="font-size:0.72rem;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:5px 8px;margin:6px 0;line-height:1.5;">共命中 <span x-text="searchHitCount"></span> 项，当前仅列出前 <span x-text="searchResults.length"></span> 项，请用更精确的关键词缩小范围</div>
-            <template x-for="gc in searchGroups" :key="'sg'+gc.cat">
-              <div class="sg-block" style="margin:6px 0;">
-                <div class="sg-head" style="font-weight:600;font-size:0.78rem;color:#1e40af;padding:4px 6px;background:#eff6ff;border-radius:4px;position:sticky;top:0;"><span x-text="'第 '+gc.cat+' 类 · '+gc.catName"></span>（命中 <span x-text="gc.count"></span> 项）</div>
-                <template x-for="g in gc.items" :key="g.category + '|' + g.code">
-                  <div class="good-row" @click="toggleGoods(g)">
-                    <input type="checkbox" :checked="isSelected(g.code, g.category)" @click.stop>
-                    <span class="code" x-text="g.code"></span>
-                    <span class="nm" x-html="hl(g.name, goodSearch)"></span>
-                    <i class="tag" x-show="tagOf(g.code)" :title="tagTitle(g.code)" x-text="tagOf(g.code)"></i>
+            <template x-for="c in searchTree" :key="'sc'+c.cat">
+              <div style="margin:6px 0;">
+                <div class="sg-head" style="font-weight:600;font-size:0.78rem;color:#1e40af;padding:4px 6px;background:#eff6ff;border-radius:4px;position:sticky;top:0;z-index:2;"><span x-text="'第 '+c.cat+' 类 · '+c.catName"></span></div>
+                <template x-for="gr in c.groups" :key="'gr'+c.cat+gr.num">
+                  <div style="margin-left:8px;">
+                    <div class="sg-head" style="font-size:0.74rem;color:#6b7280;padding:3px 6px;margin-top:2px;"><span x-text="gr.num + ' ' + gr.name"></span></div>
+                    <template x-for="g in gr.items" :key="g.category + '|' + g.code">
+                      <div class="good-row" @click="toggleGoods(g)" style="padding-left:18px;">
+                        <input type="checkbox" :checked="isSelected(g.code, g.category)" @click.stop>
+                        <span class="code" x-text="g.code"></span>
+                        <span class="nm" x-html="hl(g.name, goodSearch)"></span>
+                        <i class="tag" x-show="tagOf(g.code)" :title="tagTitle(g.code)" x-text="tagOf(g.code)"></i>
+                      </div>
+                    </template>
                   </div>
                 </template>
               </div>
@@ -807,20 +810,27 @@ function orderPage() {
       if (this.goodSearch.trim()) return this.searchResults;
       return (this.activeGroup && this.groupGoods[this.activeGroup]) || [];
     },
-    get searchGroups() {
+    get searchTree() {
       var arr = this.searchResults || [];
-      var map = {};
+      var cats = {};
       for (var i = 0; i < arr.length; i++) {
         var g = arr[i];
         var cc = parseInt(g.category);
-        if (!map[cc]) map[cc] = {cat: String(cc).padStart(2, '0'), catName: '', items: [], count: 0};
-        map[cc].items.push(g);
-        map[cc].count++;
+        var gn = String(g.similar_group || '');
+        if (!cats[cc]) cats[cc] = {cat: String(cc).padStart(2, '0'), catName: '', map: {}, groups: []};
+        if (!cats[cc].map[gn]) {
+          cats[cc].map[gn] = {num: gn, name: this.groupName(gn), items: []};
+          cats[cc].groups.push(cats[cc].map[gn]);
+        }
+        cats[cc].map[gn].items.push(g);
       }
+      var keys = Object.keys(cats).map(Number).sort(function(a, b){ return a - b; });
       var self = this;
-      return Object.keys(map).map(Number).sort(function(a, b){ return a - b; }).map(function(k){
-        map[k].catName = self.catName(k);
-        return map[k];
+      return keys.map(function(k){
+        var o = cats[k];
+        o.catName = self.catName(k);
+        o.groups.sort(function(a, b){ return a.num < b.num ? -1 : (a.num > b.num ? 1 : 0); });
+        return o;
       });
     },
 
@@ -870,7 +880,7 @@ function orderPage() {
     async runGoodSearch() {
       var q = (this.goodSearch || '').trim();
       if (!q) { this.searchResults = []; this.searchHitCount = 0; return; }
-      var r = await fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q) + '&limit=200');
+      var r = await fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q) + '&limit=5000');
       var d = await r.json();
       if ((this.goodSearch || '').trim() !== q) return;
       this.searchResults = (d && d.items) || [];
