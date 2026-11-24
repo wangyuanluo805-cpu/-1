@@ -2271,7 +2271,9 @@ def api_customer_my_cases():
                (SELECT sl.to_status FROM case_status_log sl WHERE sl.case_id=c.id ORDER BY sl.id DESC LIMIT 1) AS latest_status,
                (SELECT o.order_no FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS order_no,
                (SELECT o.assignee FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS assignee,
-               (SELECT o.accepted_at FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS accepted_at
+               (SELECT o.accepted_at FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS accepted_at,
+               (SELECT IFNULL(SUM(f.amount),0) FROM fees f WHERE f.case_id=c.id) AS fee_amount,
+               (SELECT IFNULL(SUM(f.paid),0) FROM fees f WHERE f.case_id=c.id) AS fee_paid
         FROM cases c
         WHERE {cond}
         ORDER BY c.updated_at DESC
@@ -2282,9 +2284,17 @@ def api_customer_my_cases():
         rows = db.execute(sql.format(cond="c.user_id=?"), (user['user_id'],)).fetchall()
     db.close()
     result = []
+    _step = {'draft': 1, '草稿': 1, 'submitted': 1, 'confirmed': 2, '已确认': 2,
+             '已提交商标局': 3, '已受理': 4, '初审公告': 4, '注册公告': 4, '审查中': 4,
+             '已注册': 5, 'registered': 5}
+    _pct = {1: 0, 2: 25, 3: 50, 4: 75, 5: 100}
     for r in rows:
         d = dict(r)
         d['display_status'] = _customer_display_status(d)
+        st = _step.get((d.get('status') or 'draft').strip(), 1)
+        st = max(st, _step.get((d.get('latest_status') or '').strip(), 1))
+        d['progress_step'] = st
+        d['progress_pct'] = _pct.get(st, 0)
         result.append(d)
     return jsonify({'ok': True, 'cases': result})
 

@@ -87,6 +87,15 @@ a{color:inherit;}
 .view-link:hover{text-decoration:underline;}
 .dl-link{color:#475569;font-size:12px;text-decoration:none;white-space:nowrap;flex-shrink:0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#f8fafc;}
 .dl-link:hover{background:#eef2f7;}
+.tm-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.tm-money{display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;margin-top:4px;flex-wrap:wrap;}
+.tm-money .amt{font-weight:700;color:var(--navy);}
+.tm-money .pay-ok{color:#059669;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:3px;padding:0 5px;font-size:11px;}
+.tm-money .pay-no{color:#b45309;border:1px solid #fde68a;background:#fffbeb;border-radius:3px;padding:0 5px;font-size:11px;}
+.tm-prog{display:flex;align-items:center;gap:8px;margin-top:6px;}
+.tm-prog-bar{position:relative;flex:1;height:5px;background:#eef2f7;border-radius:3px;overflow:hidden;max-width:180px;}
+.tm-prog-bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1d4ed8,#0d9488);border-radius:3px;transition:width .3s;}
+.tm-prog-txt{font-size:11px;color:#64748b;white-space:nowrap;}
 
 /* 空状态 */
 .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:8px;padding:48px 20px;text-align:center;}
@@ -134,6 +143,10 @@ a{color:inherit;}
   .field input,.field select{font-size:16px;height:44px;}
   .btn-primary,.btn-ghost,.btn-sm,.btn-full{min-height:44px;}
   .view-link{min-height:44px;display:inline-flex;align-items:center;}
+  .tm-card{align-items:flex-start;flex-wrap:wrap;}
+  .tm-actions{width:100%;justify-content:flex-end;margin-top:10px;gap:10px;}
+  .dl-link{min-height:40px;display:inline-flex;align-items:center;}
+  .tm-order{word-break:break-word;}
   .more-toggle{min-height:44px;}
   .logout{min-height:44px;display:inline-flex;align-items:center;}
   .brand{min-height:44px;display:inline-flex;align-items:center;}
@@ -193,12 +206,23 @@ a{color:inherit;}
                   <span class="badge" :class="badgeClass(c.display_status)" x-text="c.display_status || '草稿'"></span>
                 </div>
                 <div class="tm-time" x-text="'提交时间 ' + fmtDate(c.created_at)"></div>
+                <div class="tm-money" x-show="(c.fee_amount||0) > 0">
+                  <span>应付 <span class="amt" x-text="'¥' + Number(c.fee_amount||0).toLocaleString('zh-CN')"></span></span>
+                  <span class="pay-ok" x-show="(c.fee_paid||0) >= (c.fee_amount||0)">已结清</span>
+                  <span class="pay-no" x-show="(c.fee_paid||0) < (c.fee_amount||0)">待付 ¥<span x-text="Number((c.fee_amount||0)-(c.fee_paid||0)).toLocaleString('zh-CN')"></span></span>
+                </div>
+                <div class="tm-prog" x-show="c.progress_pct !== undefined">
+                  <div class="tm-prog-bar"><i :style="'width:' + (c.progress_pct||0) + '%'"></i></div>
+                  <span class="tm-prog-txt" x-text="'办理进度 ' + (c.progress_pct||0) + '%'"></span>
+                </div>
                 <template x-if="c.order_no">
                   <div class="tm-order" x-text="orderLine(c)"></div>
                 </template>
               </div>
-              <a class="dl-link" x-show="(c.item_count||0) > 0" :href="'/trademark/api/case/' + c.id + '/goods-import-xlsx'" title="下载商品导入表（可直接导入商标局网上申请系统）">导入表</a>
-              <a class="view-link" :href="'/trademark/case/' + c.id">查看</a>
+              <div class="tm-actions">
+                <a class="dl-link" x-show="(c.item_count||0) > 0" :href="'/trademark/api/case/' + c.id + '/goods-import-xlsx'" title="下载商品导入表（可直接导入商标局网上申请系统）">导入表</a>
+                <a class="view-link" :href="'/trademark/case/' + c.id">查看</a>
+              </div>
             </div>
           </template>
         </div>
