@@ -2234,7 +2234,9 @@ def api_customer_my_cases():
 @app.route('/trademark/portal')
 @login_required
 def client_portal():
-    """客户自助门户已并入客户中心：保留路由做 302 跳转（模板文件保留不删）"""
+    """[已废弃] 客户自助门户并入客户中心。
+    模板 client_portal.html 已移出至 /root/tm_backups/deprecated/（57ZB5）；
+    路由保留 302，仅用于兼容历史收藏链接，不要新增引用。"""
     return redirect('/trademark/customer/', code=302)
 
 
