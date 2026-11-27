@@ -74,6 +74,19 @@ a{color:inherit;}
 .row .k{color:var(--soft);width:110px;flex-shrink:0;}
 .row .v{flex:1;color:#1f2937;word-break:break-all;}
 
+.pay-list{margin-top:6px;}
+.pay-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;}
+.pay-item:last-child{border-bottom:none;}
+.pi-main{flex:1;min-width:0;}
+.pi-amt{font-size:15px;font-weight:700;color:var(--navy);margin-right:8px;}
+.pi-meta{font-size:12px;color:var(--soft);line-height:1.6;}
+.pi-meta a{color:#2563EB;}
+.pi-st{flex-shrink:0;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;}
+.pi-pending{color:#b45309;background:#fffbeb;}
+.pi-confirmed{color:#047857;background:#ecfdf5;}
+.pi-rejected{color:#b91c1c;background:#fef2f2;}
+.pi-reason{font-size:12px;color:#b91c1c;padding:0 0 8px;border-bottom:1px solid #f1f5f9;}
+
 .chips{display:flex;flex-wrap:wrap;gap:8px;}
 .chip{display:inline-block;background:var(--tag-bg);color:var(--navy);padding:3px 12px;border-radius:999px;font-size:12px;font-weight:600;}
 
@@ -143,7 +156,7 @@ a{color:inherit;}
   <section class="card">
     <div class="card-header">
       <span class="title">案件详情</span>
-      <span class="badge {{ status_cls.get(st, 'b-draft') }}">{{ st }}</span>{% if user and user['role']=='admin' %}<a href="/trademark/case/{{ case.id }}/edit?from=detail" style="margin-left:auto;font-size:13px;font-weight:600;color:#fff;background:var(--navy);padding:6px 14px;border-radius:6px;text-decoration:none;">编辑此案件</a>{% endif %}
+      <span class="badge {{ status_cls.get(st, 'b-draft') }}">{{ st }}</span>{% if user and user['role']=='admin' %}<a href="/trademark/case/{{ case.id }}/edit?from=detail" style="margin-left:auto;font-size:13px;font-weight:600;color:#fff;background:var(--navy);padding:6px 14px;border-radius:6px;text-decoration:none;">编辑此案件</a>{% elif user and pay_summary.unpaid > 0 %}<a href="/trademark/customer/case/{{ case.id }}/bill" style="margin-left:auto;font-size:13px;font-weight:600;color:#fff;background:#059669;padding:6px 14px;border-radius:6px;text-decoration:none;">去付款</a>{% endif %}
     </div>
     {% if order_info %}
     <div class="ord-bar" id="orderStatusBar">
@@ -246,6 +259,34 @@ a{color:inherit;}
         {% endfor %}
       {% else %}
       <div class="goods-item"><span style="color:#94a3b8">暂无已选商品</span></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><span class="title">收款情况</span>{% if user and user['role']=='admin' %}<a href="/trademark/fees?pay={{ case.id }}" class="hdr-dl">登记收款</a>{% endif %}</div>
+    <div class="body">
+      <div class="row"><span class="k">应收合计</span><span class="v">¥{{ '%.2f'|format(pay_summary.due) }}</span></div>
+      <div class="row"><span class="k">已收</span><span class="v">¥{{ '%.2f'|format(pay_summary.paid) }}</span></div>
+      <div class="row"><span class="k">待收</span><span class="v">¥{{ '%.2f'|format(pay_summary.unpaid) }}</span></div>
+      {% if pay_summary.pending_count %}
+      <div class="row"><span class="k">待核对</span><span class="v">{{ pay_summary.pending_count }} 笔 · ¥{{ '%.2f'|format(pay_summary.pending_amount) }}</span></div>
+      {% endif %}
+      {% if payments %}
+      <div class="pay-list">
+        {% for p in payments %}
+        <div class="pay-item">
+          <div class="pi-main">
+            <span class="pi-amt">¥{{ '%.2f'|format(p.amount or 0) }}</span>
+            <span class="pi-meta">{{ p.method_label or '—' }} · {{ p.paid_at or p.created_at_local or '—' }}{% if p.operator %} · 操作人 {{ p.operator }}{% endif %}{% if p.voucher_url %} · <a href="{{ p.voucher_url }}" target="_blank" rel="noopener">凭证</a>{% endif %}</span>
+          </div>
+          <span class="pi-st pi-{{ p.status }}">{% if p.status=='pending' %}待核对{% elif p.status=='confirmed' %}已确认{% elif p.status=='rejected' %}已驳回{% else %}{{ p.status }}{% endif %}</span>
+        </div>
+        {% if p.status=='rejected' and p.reject_reason %}<div class="pi-reason">驳回原因：{{ p.reject_reason }}</div>{% endif %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-empty">暂无收款记录</div>
       {% endif %}
     </div>
   </section>

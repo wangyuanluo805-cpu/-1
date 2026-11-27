@@ -48,6 +48,9 @@ a{color:inherit;}
 .stat-alert{background:#FEF2F2;border-color:#FECACA;}
 .stat-alert .stat-num{color:#DC2626;}
 .stat-zero .stat-num{color:#6B7280;}
+.stat-link{cursor:pointer;transition:box-shadow .15s;}
+.stat-link:hover{box-shadow:0 2px 10px rgba(15,23,42,.08);}
+.stat-num-pay{font-size:22px;}
 
 /* 两栏 */
 .cols{display:flex;gap:20px;align-items:flex-start;}
@@ -92,6 +95,8 @@ a{color:inherit;}
 .tm-money .amt{font-weight:700;color:var(--navy);}
 .tm-money .pay-ok{color:#059669;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:3px;padding:0 5px;font-size:11px;}
 .tm-money .pay-no{color:#b45309;border:1px solid #fde68a;background:#fffbeb;border-radius:3px;padding:0 5px;font-size:11px;}
+.tm-money .pay-link{text-decoration:none;}
+.tm-money .pay-link:hover{text-decoration:underline;}
 .tm-prog{display:flex;align-items:center;gap:8px;margin-top:6px;}
 .tm-prog-bar{position:relative;flex:1;height:5px;background:#eef2f7;border-radius:3px;overflow:hidden;max-width:180px;}
 .tm-prog-bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1d4ed8,#0d9488);border-radius:3px;transition:width .3s;}
@@ -178,7 +183,10 @@ a{color:inherit;}
       <div class="stat" :class="stats.total>0?'':'stat-zero'"><div class="stat-num" x-text="stats.total"></div><div class="stat-label">我的商标</div></div>
       <div class="stat" :class="stats.progress>0?'':'stat-zero'"><div class="stat-num" x-text="stats.progress"></div><div class="stat-label">办理中</div></div>
       <div class="stat" :class="stats.registered>0?'stat-pos':'stat-zero'"><div class="stat-num" x-text="stats.registered"></div><div class="stat-label">已注册</div></div>
-      <div class="stat" :class="stats.todo>0?'stat-alert':'stat-zero'"><div class="stat-num" x-text="stats.todo"></div><div class="stat-label">需您处理</div></div>
+      <div class="stat stat-link" :class="stats.payCount>0?'stat-alert':'stat-zero'" @click="goPay()" role="button" tabindex="0" @keydown.enter="goPay()">
+        <div class="stat-num stat-num-pay" x-text="stats.payAmount>0 ? '¥' + Number(stats.payAmount).toLocaleString('zh-CN') : '0'"></div>
+        <div class="stat-label">待付款<span x-show="stats.payCount>0" x-text="' · ' + stats.payCount + ' 笔'"></span></div>
+      </div>
     </section>
 
     <div class="cols">
@@ -209,7 +217,7 @@ a{color:inherit;}
                 <div class="tm-money" x-show="(c.fee_amount||0) > 0">
                   <span>应付 <span class="amt" x-text="'¥' + Number(c.fee_amount||0).toLocaleString('zh-CN')"></span></span>
                   <span class="pay-ok" x-show="(c.fee_paid||0) >= (c.fee_amount||0)">已结清</span>
-                  <span class="pay-no" x-show="(c.fee_paid||0) < (c.fee_amount||0)">待付 ¥<span x-text="Number((c.fee_amount||0)-(c.fee_paid||0)).toLocaleString('zh-CN')"></span></span>
+                  <a class="pay-no pay-link" x-show="(c.fee_paid||0) < (c.fee_amount||0)" :href="'/trademark/customer/case/' + c.id + '/bill'">待付 ¥<span x-text="Number((c.fee_amount||0)-(c.fee_paid||0)).toLocaleString('zh-CN')"></span> · 去付款</a>
                 </div>
                 <div class="tm-prog" x-show="c.progress_pct !== undefined">
                   <div class="tm-prog-bar"><i :style="'width:' + (c.progress_pct||0) + '%'"></i></div>
@@ -368,14 +376,28 @@ function home() {
     },
 
     get stats() {
-      var total = this.myCases.length, registered = 0;
+      var total = this.myCases.length, registered = 0, payCount = 0, payAmount = 0;
       this.myCases.forEach(function(c) {
         var s = c.display_status || '草稿';
         if (s === '已下证' || c.status === 'registered' || c.status === '已注册') registered++;
+        var due = Number(c.fee_amount || 0), paid = Number(c.fee_paid || 0);
+        if (due - paid > 0.005) { payCount++; payAmount += (due - paid); }
       });
-      var todo = 0;
-      this.myCases.forEach(function(c) { if ((c.status || '').trim() === 'draft') todo++; });
-      return {total: total, progress: total - registered, registered: registered, todo: todo};
+      return {total: total, progress: total - registered, registered: registered,
+              payCount: payCount, payAmount: Math.round(payAmount * 100) / 100};
+    },
+
+    goPay() {
+      var unpaid = this.myCases.filter(function(c) {
+        return Number(c.fee_amount || 0) - Number(c.fee_paid || 0) > 0.005;
+      });
+      if (!unpaid.length) return;
+      if (unpaid.length === 1) {
+        window.location.href = '/trademark/customer/case/' + unpaid[0].id + '/bill';
+      } else {
+        var el = document.querySelector('.col-main');
+        if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
     },
 
     badgeClass(s) {

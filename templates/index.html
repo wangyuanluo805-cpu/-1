@@ -63,6 +63,19 @@
   .case-pager button:disabled{color:#c1c7d0;border-color:#e5e7eb;background:#f9fafb;cursor:not-allowed;}
   /* 56C1 侧栏订单未接单徽标 */
   .wb-nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:auto;border-radius:999px;background:#B91C1C;color:#fff;font-size:11px;font-weight:700;line-height:1;flex-shrink:0;}
+  /* 57ZG 收款登记 */
+  .pay-pending-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#FFFBEB;border-top:1px solid #FDE68A;font-size:13px;color:#B45309;flex-wrap:wrap;}
+  .pay-pending-bar .pay-pending-toggle{cursor:pointer;font-weight:600;background:none;border:none;color:#B45309;font-size:13px;text-decoration:underline;padding:0;}
+  .pay-pending-list{border-top:1px solid #FDE68A;background:#FFFDF5;}
+  .pay-pending-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid #FEF3C7;font-size:13px;flex-wrap:wrap;}
+  .pay-pending-item:last-child{border-bottom:none;}
+  .pay-pending-item .ppi-main{flex:1;min-width:0;color:#374151;}
+  .pay-pending-item .ppi-main .amt{font-weight:700;color:#B45309;margin-right:8px;}
+  .pay-pending-item .ppi-main .meta{font-size:12px;color:#92400E;}
+  .pay-pending-item .ppi-main .meta a{color:#2563EB;}
+  .pay-pending-item .ppi-ops{display:flex;gap:8px;flex-shrink:0;}
+  .pay-cfg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+  @media (max-width:640px){.pay-cfg-grid{grid-template-columns:1fr;}}
   @media (max-width:768px){
     .monitor-head-right{width:100%;align-items:stretch;}
     .monitor-actions{width:100%;justify-content:flex-end;}
@@ -1097,7 +1110,10 @@
       <div class="card">
         <div class="card-header flex justify-between items-center">
           <span>费用台账</span>
-          <button class="btn btn-primary btn-sm" @click="showFeeForm=true">+ 添加费用</button>
+          <div class="flex gap-2 items-center">
+            <button class="btn btn-outline btn-sm" @click="openPayConfig()">收款信息</button>
+            <button class="btn btn-primary btn-sm" @click="showFeeForm=true">+ 添加费用</button>
+          </div>
         </div>
         <div class="p-4 flex fee-summary" style="flex-wrap:wrap;gap:16px">
           <div class="stat-box fee-stat" role="button" tabindex="0" data-fee-filter="unpaid"
@@ -1115,6 +1131,28 @@
           <div class="stat-box fee-stat" role="button" tabindex="0" data-fee-filter="reviewed"
                :class="[feeData.reviewed_amount>0?'':'stat-zero', feeFilter==='reviewed'?'fee-stat-on':'']"
                @click="setFeeFilter('reviewed')" @keydown.enter.prevent="setFeeFilter('reviewed')" @keydown.space.prevent="setFeeFilter('reviewed')"><div class="stat-num"><span class="stat-cur">¥</span><span x-text="feeData.reviewed_amount.toLocaleString()"></span></div><div class="stat-label">已核定 · <span x-text="feeCaliberCount('已核定')"></span> 笔</div></div>
+        </div>
+        <div class="pay-pending-bar" x-show="payPending.count>0" x-cloak>
+          <span x-text="'待核对收款 ' + payPending.count + ' 笔 · ¥' + payPending.amount.toLocaleString() + ' · 客户已上传付款凭证，待您确认'"></span>
+          <button type="button" class="pay-pending-toggle" @click="payPending.open=!payPending.open" x-text="payPending.open?'收起':'展开'"></button>
+        </div>
+        <div class="pay-pending-list" x-show="payPending.count>0 && payPending.open" x-cloak>
+          <template x-for="p in payPending.payments" :key="p.id">
+            <div class="pay-pending-item">
+              <div class="ppi-main">
+                <span class="amt" x-text="'¥'+(p.amount||0).toLocaleString()"></span>
+                <span x-text="(p.case_no||'—')+(p.applicant_name?' · '+p.applicant_name:'')"></span>
+                <div class="meta">
+                  <span x-text="(p.method_label||'')+(p.payer_name?' · '+p.payer_name:' · 未填付款方')+(p.paid_at?' · '+p.paid_at:'')"></span>
+                  <template x-if="p.voucher_url"><a :href="p.voucher_url" target="_blank" rel="noopener" style="margin-left:8px">查看凭证</a></template>
+                </div>
+              </div>
+              <div class="ppi-ops">
+                <button type="button" class="btn btn-primary btn-sm" @click="confirmPay(p)">确认</button>
+                <button type="button" class="btn btn-outline btn-sm" @click="rejectPay(p)" style="color:#B91C1C;border-color:#FCA5A5">驳回</button>
+              </div>
+            </div>
+          </template>
         </div>
         <div class="fee-filter-bar" id="fee-filter-info" x-show="feeFilter" x-cloak
              :data-count="filteredFees.length" :data-amount="filteredFeeAmount">
@@ -1158,6 +1196,7 @@
                             @click.stop="toggleOps('fee', f.id, $event)">⋯</button>
                     <div class="ops-menu" x-show="feeMoreId===f.id" x-cloak @click="feeMoreId=null">
                       <a x-show="f.case_id" :href="'/trademark/case/'+f.case_id">查看关联案件</a>
+                      <button type="button" x-show="f.case_id" @click="openPayModal(f)">登记收款</button>
                       <button type="button" @click="deleteFee(f.id)" class="danger">删除</button>
                     </div>
                   </div>
@@ -1285,6 +1324,54 @@
         </div>
       </div>
     </div>
+
+    <!-- 57ZG 登记收款弹窗 -->
+    <div x-show="payModal.open" x-transition.opacity.duration-200 class="modal-overlay" @click.self="payModal.open=false" x-cloak>
+      <div class="modal-card">
+        <div class="modal-header">
+          <span x-text="'登记收款 · '+(payModal.caseNo||'')"></span>
+          <button @click="payModal.open=false" class="modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="text-sm mb-3" style="color:#4B5563">线下已收款（转账 / 现金等）在此登记，登记后直接计入「已收」。</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="form-label">收款金额 <span style="color:#ef4444">*</span></label><input type="number" step="0.01" min="0.01" class="form-input" x-model="payModal.amount" placeholder="0.00"></div>
+            <div><label class="form-label">收款方式</label><select class="form-input" x-model="payModal.method"><option value="transfer">对公转账</option><option value="cash">现金</option><option value="wechat">微信</option><option value="alipay">支付宝</option><option value="other">其他</option></select></div>
+            <div><label class="form-label">付款方</label><input type="text" class="form-input" x-model="payModal.payer_name" placeholder="付款单位或个人"></div>
+            <div><label class="form-label">付款日期</label><input type="date" class="form-input" x-model="payModal.paid_at"></div>
+            <div style="grid-column:1/-1"><label class="form-label">备注</label><input type="text" class="form-input" x-model="payModal.notes" placeholder="可选"></div>
+          </div>
+          <div class="flex justify-end gap-2 mt-4">
+            <button class="btn btn-outline btn-sm" @click="payModal.open=false">取消</button>
+            <button class="btn btn-primary btn-sm" :disabled="payModal.submitting" @click="submitPay()" x-text="payModal.submitting?'提交中...':'确认登记'"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 57ZG 收款信息配置弹窗 -->
+    <div x-show="showPayConfig" x-transition.opacity.duration-200 class="modal-overlay" @click.self="showPayConfig=false" x-cloak>
+      <div class="modal-card">
+        <div class="modal-header">
+          <span>收款信息（客户账单页展示）</span>
+          <button @click="showPayConfig=false" class="modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="pay-cfg-grid">
+            <div><label class="form-label">收款户名</label><input type="text" class="form-input" x-model="payConfig.payee_name" placeholder="如：天盛知合咨询集团"></div>
+            <div><label class="form-label">开户银行</label><input type="text" class="form-input" x-model="payConfig.bank_name" placeholder="如：中国银行长春分行"></div>
+            <div><label class="form-label">银行账号</label><input type="text" class="form-input" x-model="payConfig.account_no" placeholder="对公账号"></div>
+            <div><label class="form-label">纳税人识别号</label><input type="text" class="form-input" x-model="payConfig.tax_no" placeholder="统一社会信用代码"></div>
+            <div><label class="form-label">联系电话</label><input type="text" class="form-input" x-model="payConfig.contact_phone" placeholder="对外联系电话"></div>
+          </div>
+          <p class="text-xs mt-3" style="color:#4B5563">留空的项不会展示给客户；全部留空时，客户账单页显示「收款信息待顾问提供」。</p>
+          <div class="flex justify-end gap-2 mt-4">
+            <button class="btn btn-outline btn-sm" @click="showPayConfig=false">取消</button>
+            <button class="btn btn-primary btn-sm" @click="savePayConfig()">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -1322,6 +1409,11 @@ function workbench() {
     feeFilter: '',
     feeForm: {case_id:'',description:'',fee_type:'代理费',amount:0,paid:0,fee_date:'',notes:''},
     showFeeForm: false,
+    // 57ZG 收款登记
+    payModal: {open:false, caseId:null, caseNo:'', amount:'', method:'transfer', payer_name:'', paid_at:'', notes:'', submitting:false},
+    payPending: {payments:[], count:0, amount:0, open:false},
+    payConfig: {payee_name:'', bank_name:'', account_no:'', tax_no:'', contact_phone:''},
+    showPayConfig: false,
     // 操作日志
     auditLog: [],
     drawerOpen: false,
@@ -1566,6 +1658,7 @@ function workbench() {
       this.loadCustomers();
       this.loadDashboard();
       this.loadFees();
+      this.maybeOpenPayFromUrl();
       this.loadAlerts();
       this.loadPendingOrders();
       this.refreshCases();
@@ -1927,6 +2020,97 @@ function workbench() {
       this.showFeeForm = false;
       var r = await fetch('/trademark/api/fees/summary');
       if (r.ok) this.feeData = await r.json();
+      this.loadPayPending();
+    },
+    async loadPayPending() {
+      var r = await fetch('/trademark/api/payments/pending');
+      if (r.ok) {
+        var d = await r.json();
+        this.payPending.payments = d.payments || [];
+        this.payPending.count = d.count || 0;
+        this.payPending.amount = d.amount || 0;
+      }
+    },
+    showToast(msg) {
+      this.toastMsg = msg;
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => { this.toastMsg = ''; }, 1800);
+    },
+    openPayModal(f) {
+      if (!f || !f.case_id) return;
+      this.feeMoreId = null;
+      var d = new Date();
+      var mm = String(d.getMonth() + 1).padStart(2, '0');
+      var dd = String(d.getDate()).padStart(2, '0');
+      this.payModal = {open:true, caseId:f.case_id, caseNo:f.case_no||'',
+                       amount:'', method:'transfer', payer_name:'',
+                       paid_at:d.getFullYear()+'-'+mm+'-'+dd, notes:'', submitting:false};
+    },
+    maybeOpenPayFromUrl() {
+      try {
+        var cid = parseInt(new URLSearchParams(window.location.search).get('pay') || '0');
+        if (!cid) return;
+        var c = (this.cases || []).find(function(x) { return x.id === cid; });
+        this.openPayModal({case_id:cid, case_no: c ? c.case_no : ''});
+        history.replaceState(null, '', '/trademark/fees');
+      } catch (e) {}
+    },
+    async submitPay() {
+      var amt = parseFloat(this.payModal.amount);
+      if (!(amt > 0)) { this.showToast('请输入正确的收款金额'); return; }
+      this.payModal.submitting = true;
+      var r = await fetch('/trademark/api/case/' + this.payModal.caseId + '/payments', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({amount: amt, method: this.payModal.method,
+                              payer_name: this.payModal.payer_name,
+                              paid_at: this.payModal.paid_at, notes: this.payModal.notes})
+      });
+      this.payModal.submitting = false;
+      if (r.ok) {
+        this.payModal.open = false;
+        this.showToast('收款已登记');
+        this.loadFees();
+      } else {
+        var e = {}; try { e = await r.json(); } catch (x) {}
+        this.showToast(e.error || '登记失败');
+      }
+    },
+    async confirmPay(p) {
+      if (!confirm('确认这笔 ¥' + (p.amount || 0).toLocaleString() + ' 收款？')) return;
+      var r = await fetch('/trademark/api/payments/' + p.id + '/confirm', {method: 'POST'});
+      if (r.ok) { this.showToast('已确认收款'); this.loadFees(); }
+      else this.showToast('操作失败');
+    },
+    async rejectPay(p) {
+      var reason = prompt('请填写驳回原因（必填）：');
+      if (reason === null) return;
+      reason = reason.trim();
+      if (!reason) { this.showToast('驳回必须填写原因'); return; }
+      var r = await fetch('/trademark/api/payments/' + p.id + '/reject', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({reason: reason})
+      });
+      if (r.ok) { this.showToast('已驳回'); this.loadFees(); }
+      else { var e = {}; try { e = await r.json(); } catch (x) {} this.showToast(e.error || '操作失败'); }
+    },
+    async openPayConfig() {
+      var r = await fetch('/trademark/api/payment-config');
+      if (r.ok) {
+        var d = await r.json();
+        var c = d.config || {};
+        this.payConfig = {payee_name:c.payee_name||'', bank_name:c.bank_name||'',
+                          account_no:c.account_no||'', tax_no:c.tax_no||'',
+                          contact_phone:c.contact_phone||''};
+      }
+      this.showPayConfig = true;
+    },
+    async savePayConfig() {
+      var r = await fetch('/trademark/api/payment-config', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(this.payConfig)
+      });
+      if (r.ok) { this.showPayConfig = false; this.showToast('收款信息已保存'); }
+      else this.showToast('保存失败');
     },
     async addFee() {
       if (!this.feeForm.description) return;

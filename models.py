@@ -220,6 +220,7 @@ def init_db():
         "ALTER TABLE orders ADD COLUMN alerted_at TIMESTAMP",
         "ALTER TABLE orders ADD COLUMN sla_alerted_at TIMESTAMP",
         "ALTER TABLE orders ADD COLUMN reassigned_at TIMESTAMP",
+        "ALTER TABLE orders ADD COLUMN amount REAL",
     ]
     for m in migrations:
         try:
@@ -369,6 +370,42 @@ def init_db():
     ''')
     conn.execute("CREATE INDEX IF NOT EXISTS idx_fees_case ON fees(case_id)")
 
+    # ─── 57ZG 收款登记：线下收款（对公转账/现金等）+ 管理员核对 ───
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL,
+            amount REAL NOT NULL DEFAULT 0,
+            method TEXT DEFAULT 'transfer',
+            status TEXT DEFAULT 'pending',
+            payer_name TEXT,
+            voucher_url TEXT,
+            voucher_note TEXT,
+            operator TEXT,
+            paid_at TEXT,
+            confirmed_at TEXT,
+            reject_reason TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            notes TEXT
+        )
+    ''')
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_payments_case ON payments(case_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status)")
+
+    # ─── 57ZG 收款信息配置（单行，id 固定 1） ───
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS payment_config (
+            id INTEGER PRIMARY KEY,
+            payee_name TEXT DEFAULT '',
+            bank_name TEXT DEFAULT '',
+            account_no TEXT DEFAULT '',
+            tax_no TEXT DEFAULT '',
+            contact_phone TEXT DEFAULT '',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    conn.execute("INSERT OR IGNORE INTO payment_config (id) VALUES (1)")
+
     # ─── v5.3 新表：客户实体 + 期限事件 + 跟进记录（商标 CRM 二期） ───
     conn.execute('''
         CREATE TABLE IF NOT EXISTS customers (
@@ -464,6 +501,7 @@ def init_db():
             alerted_at TIMESTAMP,
             sla_alerted_at TIMESTAMP,
             reassigned_at TIMESTAMP,
+            amount REAL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )

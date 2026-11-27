@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>账单 · {{ case.case_no or case.trademark_name or '我的案件' }} · 天盛知合</title>
+<script src="/trademark/static/js/alpine.min.js" defer></script>
+<script src="/trademark/static/js/timelocal.js?v=1"></script>
+<style>
+:root{--navy:#0B2A4A;--tag-bg:#E8F0FA;--line:#e5e7eb;--muted:#6b7280;--soft:#94a3b8;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",sans-serif;background:#f5f7fa;color:#1f2937;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+a{color:inherit;}
+.topbar{background:var(--navy);color:#fff;}
+.topbar-inner{max-width:1080px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;}
+.brand{font-weight:700;font-size:15px;text-decoration:none;color:#fff;}
+.brand .gold{color:#F59E0B;}
+.nav-back{color:#cbd5e1;font-size:12px;text-decoration:none;}
+.nav-back:hover{color:#fff;}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 24px 40px;}
+.head{background:#fff;border:1px solid var(--line);border-left:4px solid #F59E0B;border-radius:8px;padding:18px 20px;margin-bottom:16px;}
+.head h1{font-size:20px;font-weight:700;color:var(--navy);word-break:break-all;}
+.head .sub{font-size:13px;color:var(--muted);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap;}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px;}
+.card h2{font-size:16px;font-weight:700;color:#111827;margin-bottom:12px;}
+table{width:100%;border-collapse:collapse;font-size:14px;}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:8px 6px;border-bottom:1px solid var(--line);}
+td{padding:10px 6px;border-bottom:1px solid #f1f5f9;vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+td.num,th.num{text-align:right;white-space:nowrap;}
+.void td{color:#b6bcc7;}
+.void td.desc{text-decoration:line-through;}
+.void-tag{display:inline-block;font-size:11px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:3px;padding:0 5px;margin-left:6px;text-decoration:none;}
+.sum{display:flex;gap:24px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;}
+.sum b{color:var(--navy);font-size:17px;}
+.sum .due b{color:#DC2626;}
+.sum .ok b{color:#059669;}
+.payinfo .row{display:flex;font-size:14px;padding:8px 0;border-bottom:1px solid #f1f5f9;}
+.payinfo .row:last-child{border-bottom:none;}
+.payinfo .k{color:var(--soft);width:96px;flex-shrink:0;}
+.payinfo .v{flex:1;word-break:break-all;font-weight:600;color:#1f2937;}
+.payinfo .empty-tip{background:#fffbeb;border:1px solid #fde68a;color:#b45309;border-radius:6px;padding:12px 14px;font-size:13px;}
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600;}
+.field input,.field textarea{width:100%;height:40px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-size:14px;outline:none;background:#fff;font-family:inherit;color:#1f2937;}
+.field textarea{height:64px;padding:8px 10px;resize:vertical;}
+.field input:focus,.field textarea:focus{border-color:#2563EB;}
+.btn-primary{display:inline-block;background:#2563EB;color:#fff;border:none;border-radius:6px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer;width:100%;}
+.btn-primary:hover{background:#1D4ED8;}
+.btn-primary:disabled{opacity:.6;cursor:default;}
+.pay-list .item{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9;flex-wrap:wrap;}
+.pay-list .item:last-child{border-bottom:none;}
+.pay-list .amt{font-weight:700;color:var(--navy);white-space:nowrap;}
+.st{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;}
+.st-pending{color:#b45309;background:#fffbeb;}
+.st-confirmed{color:#047857;background:#ecfdf5;}
+.st-rejected{color:#b91c1c;background:#fef2f2;}
+.pay-meta{font-size:12px;color:var(--muted);margin-top:4px;}
+.pay-meta a{color:#2563EB;}
+.reject-reason{font-size:12px;color:#b91c1c;margin-top:4px;}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:20px 0;}
+.footer{text-align:center;color:var(--soft);font-size:12px;padding:24px 0 4px;}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 20px;border-radius:6px;font-size:13px;z-index:100;max-width:90%;text-align:center;}
+@media (max-width:768px){
+  .wrap{padding:16px;}
+  .topbar-inner{padding:12px 16px;}
+  .field input,.field textarea{font-size:16px;}
+  .sum{gap:16px;}
+}
+</style>
+<link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
+<link rel="alternate icon" href="/trademark/static/favicon.ico?v=1">
+</head>
+<body>
+<div x-data="bill()" x-init="init()">
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/trademark/customer/" class="brand"><span class="gold">天盛知合</span> · 账单</a>
+      <a href="/trademark/customer/" class="nav-back">← 返回我的档案</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <section class="head">
+      <h1>{{ case.trademark_name or '未命名商标' }}</h1>
+      <div class="sub">
+        <span>案件编号：{{ case.case_no or '—' }}</span>
+        <span>申请人：{{ case.applicant_name or '—' }}</span>
+      </div>
+    </section>
+
+    <!-- 费用明细 -->
+    <section class="card">
+      <h2>账单明细</h2>
+      <table>
+        <thead>
+          <tr><th>费用说明</th><th class="num">金额</th></tr>
+        </thead>
+        <tbody>
+          {% for f in fees %}
+          <tr class="{{ 'void' if f.caliber == '已作废' else '' }}">
+            <td class="desc">{{ f.description }}{% if f.caliber == '已作废' %}<span class="void-tag">已作废 · 不计入</span>{% endif %}</td>
+            <td class="num">¥{{ '%.2f'|format(f.amount or 0) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="2" class="empty">暂无费用记录</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="sum">
+        <span>应收合计 <b>¥{{ '%.2f'|format(due) }}</b></span>
+        <span class="ok">已收 <b>¥{{ '%.2f'|format(paid) }}</b></span>
+        <span class="due">待收 <b>¥{{ '%.2f'|format(unpaid) }}</b></span>
+      </div>
+    </section>
+
+    <!-- 收款信息 -->
+    <section class="card payinfo">
+      <h2>收款信息</h2>
+      {% if config.complete %}
+      <div class="row"><span class="k">收款户名</span><span class="v">{{ config.payee_name }}</span></div>
+      <div class="row"><span class="k">开户银行</span><span class="v">{{ config.bank_name }}</span></div>
+      <div class="row"><span class="k">银行账号</span><span class="v">{{ config.account_no }}</span></div>
+      <div class="row"><span class="k">纳税人识别号</span><span class="v">{{ config.tax_no }}</span></div>
+      <div class="row"><span class="k">联系电话</span><span class="v">{{ config.contact_phone }}</span></div>
+      {% else %}
+      <div class="empty-tip">收款信息待顾问提供，请联系您的顾问。</div>
+      {% endif %}
+    </section>
+
+    <!-- 上传凭证 -->
+    <section class="card">
+      <h2>我已付款，上传凭证</h2>
+      <div class="field">
+        <label>付款金额（元）</label>
+        <input type="number" step="0.01" min="0.01" x-model="form.amount" placeholder="请输入实际付款金额">
+      </div>
+      <div class="field">
+        <label>付款日期</label>
+        <input type="date" x-model="form.paid_at">
+      </div>
+      <div class="field">
+        <label>付款方名称</label>
+        <input type="text" x-model="form.payer_name" placeholder="付款单位或个人姓名">
+      </div>
+      <div class="field">
+        <label>转账凭证（截图 / 回单，支持 JPG / PNG / PDF）</label>
+        <input type="file" accept=".jpg,.jpeg,.png,.pdf" @change="onFile($event)">
+      </div>
+      <button type="button" class="btn-primary" @click="submit()" :disabled="submitting" x-text="submitting ? '提交中...' : '提交付款凭证'"></button>
+    </section>
+
+    <!-- 我的付款记录 -->
+    <section class="card pay-list">
+      <h2>我的付款记录</h2>
+      {% if payments %}
+        {% for p in payments %}
+        <div class="item">
+          <div>
+            <div class="amt">¥{{ '%.2f'|format(p.amount or 0) }}</div>
+            <div class="pay-meta">
+              {{ p.method_label or '对公转账' }} · {{ p.paid_at or p.created_at_local or '—' }}
+              {% if p.voucher_url %}<a href="{{ p.voucher_url }}" target="_blank" rel="noopener">查看凭证</a>{% endif %}
+            </div>
+            {% if p.status == 'rejected' and p.reject_reason %}
+            <div class="reject-reason">驳回原因：{{ p.reject_reason }}</div>
+            {% endif %}
+          </div>
+          <div>
+            {% if p.status == 'pending' %}<span class="st st-pending">待核对</span>
+            {% elif p.status == 'confirmed' %}<span class="st st-confirmed">已确认</span>
+            {% elif p.status == 'rejected' %}<span class="st st-rejected">已驳回</span>
+            {% else %}<span class="st">{{ p.status }}</span>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty">暂无付款记录</div>
+      {% endif %}
+    </section>
+
+    <div class="footer">© 2026 天盛知合咨询集团</div>
+  </main>
+
+  <div class="toast" x-show="toast" x-text="toast"></div>
+</div>
+
+<script>
+function bill() {
+  return {
+    caseId: {{ case.id }},
+    unpaid: {{ unpaid|tojson }},
+    form: {amount: '', paid_at: '', payer_name: ''},
+    file: null,
+    submitting: false,
+    toast: '',
+
+    init() {
+      this.form.amount = this.unpaid > 0 ? String(this.unpaid) : '';
+      var d = new Date();
+      var mm = String(d.getMonth() + 1).padStart(2, '0');
+      var dd = String(d.getDate()).padStart(2, '0');
+      this.form.paid_at = d.getFullYear() + '-' + mm + '-' + dd;
+    },
+
+    onFile(ev) {
+      this.file = ev.target.files && ev.target.files[0] ? ev.target.files[0] : null;
+    },
+
+    show(msg) {
+      var self = this;
+      this.toast = msg;
+      setTimeout(function() { self.toast = ''; }, 2400);
+    },
+
+    async submit() {
+      var amt = parseFloat(this.form.amount);
+      if (!(amt > 0)) { this.show('请输入正确的付款金额'); return; }
+      if (!this.form.paid_at) { this.show('请选择付款日期'); return; }
+      if (!this.file) { this.show('请上传转账凭证'); return; }
+      this.submitting = true;
+      var fd = new FormData();
+      fd.append('case_id', this.caseId);
+      fd.append('amount', amt);
+      fd.append('paid_at', this.form.paid_at);
+      fd.append('payer_name', this.form.payer_name || '');
+      fd.append('voucher', this.file);
+      var r = await fetch('/trademark/api/customer/payments', {method: 'POST', body: fd});
+      this.submitting = false;
+      var d = {};
+      try { d = await r.json(); } catch (e) {}
+      if (r.ok && d.ok) {
+        this.show('凭证已提交，等待顾问核对');
+        setTimeout(function() { window.location.reload(); }, 900);
+      } else {
+        this.show(d.error || '提交失败，请重试');
+      }
+    }
+  };
+}
+</script>
+</body>
+</html>

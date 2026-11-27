@@ -1063,7 +1063,23 @@ def case_detail(case_id):
         "SELECT id, from_status, to_status, operator, note, created_at "
         "FROM case_status_log WHERE case_id=? ORDER BY created_at ASC, id ASC", (case_id,)
     ).fetchall()]
+    # 57ZG 收款情况（只读展示）
+    pay_due, pay_paid, pay_pend_amt, pay_pend_cnt = _case_due_paid(db, case_id)
+    pay_rows = db.execute(
+        "SELECT id, amount, method, status, payer_name, paid_at, created_at, voucher_url, "
+        "reject_reason, operator FROM payments WHERE case_id=? ORDER BY created_at DESC, id DESC",
+        (case_id,)
+    ).fetchall()
     db.close()
+    payments = []
+    for p in pay_rows:
+        d = dict(p)
+        d['method_label'] = PAYMENT_METHODS.get(d.get('method') or '', d.get('method') or '')
+        d['created_at_local'] = to_local_str(d.get('created_at'))
+        payments.append(d)
+    pay_summary = {'due': round(pay_due, 2), 'paid': round(pay_paid, 2),
+                   'unpaid': round(max(pay_due - pay_paid, 0), 2),
+                   'pending_amount': round(pay_pend_amt, 2), 'pending_count': pay_pend_cnt}
     for sl in status_log:
         sl['created_at_local'] = to_local_str(sl.get('created_at'))
     img = case.get('trademark_image') or ''
@@ -1095,6 +1111,7 @@ def case_detail(case_id):
                            status_log=status_log, step_times=step_times,
                            display_status=display_status,
                            created_at_local=to_local_str(case.get('created_at')),
+                           payments=payments, pay_summary=pay_summary,
                            user=user)
 
 
@@ -2294,8 +2311,8 @@ def api_customer_my_cases():
                (SELECT o.order_no FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS order_no,
                (SELECT o.assignee FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS assignee,
                (SELECT o.accepted_at FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS accepted_at,
-               (SELECT IFNULL(SUM(f.amount),0) FROM fees f WHERE f.case_id=c.id) AS fee_amount,
-               (SELECT IFNULL(SUM(f.paid),0) FROM fees f WHERE f.case_id=c.id) AS fee_paid
+               (SELECT IFNULL(SUM(f.amount),0) FROM fees f WHERE f.case_id=c.id AND IFNULL(f.notes,'') NOT LIKE '%作废%') AS fee_amount,
+               (SELECT IFNULL(SUM(p.amount),0) FROM payments p WHERE p.case_id=c.id AND p.status='confirmed') AS fee_paid
         FROM cases c
         WHERE {cond}
         ORDER BY c.updated_at DESC
@@ -2319,6 +2336,107 @@ def api_customer_my_cases():
         d['progress_pct'] = _pct.get(st, 0)
         result.append(d)
     return jsonify({'ok': True, 'cases': result})
+
+
+@app.route('/trademark/customer/case/<int:case_id>/bill')
+@login_required
+def customer_bill(case_id):
+    """57ZG 客户账单页：费用明细 + 收款信息 + 上传付款凭证。"""
+    user = request.current_user
+    db = get_db()
+    row = db.execute("SELECT * FROM cases WHERE id=?", (case_id,)).fetchone()
+    if not row:
+        db.close()
+        return "案件不存在", 404
+    case = _decrypt_case_creds(dict(row))
+    if not _case_access_allowed(db, case, user):
+        db.close()
+        return redirect('/trademark/customer/')
+    fees = []
+    for r in db.execute(
+        "SELECT * FROM fees WHERE case_id=? ORDER BY created_at ASC, id ASC", (case_id,)
+    ).fetchall():
+        d = dict(r)
+        notes = d.get('notes') or ''
+        if '作废' in notes:
+            d['caliber'] = '已作废'
+        elif '待人工核定' in notes:
+            d['caliber'] = '待核定'
+        else:
+            d['caliber'] = '已核定'
+        fees.append(d)
+    due, paid, pend_amt, pend_cnt = _case_due_paid(db, case_id)
+    pay_rows = db.execute(
+        "SELECT id, amount, method, status, payer_name, paid_at, created_at, voucher_url, reject_reason "
+        "FROM payments WHERE case_id=? ORDER BY created_at DESC, id DESC", (case_id,)
+    ).fetchall()
+    cfg = db.execute("SELECT * FROM payment_config WHERE id=1").fetchone()
+    db.close()
+    payments = []
+    for p in pay_rows:
+        d = dict(p)
+        d['method_label'] = PAYMENT_METHODS.get(d.get('method') or '', d.get('method') or '')
+        d['created_at_local'] = to_local_str(d.get('created_at'))
+        payments.append(d)
+    config = dict(cfg) if cfg else {}
+    config['complete'] = all((config.get(k) or '').strip() for k in PAYMENT_CONFIG_FIELDS)
+    return render_template('bill.html', case=case, fees=fees,
+                           due=round(due, 2), paid=round(paid, 2),
+                           unpaid=round(max(due - paid, 0), 2),
+                           pending_amount=round(pend_amt, 2), pending_count=pend_cnt,
+                           payments=payments, config=config, user=user)
+
+
+@app.route('/trademark/api/customer/payments', methods=['POST'])
+@api_login_required
+def api_customer_payments_add():
+    """客户上传付款凭证 → 建 pending 收款记录，等待管理员核对。"""
+    user = request.current_user
+    try:
+        case_id = int(request.form.get('case_id') or 0)
+    except (TypeError, ValueError):
+        case_id = 0
+    if case_id <= 0:
+        return jsonify({'ok': False, 'error': '请选择案件'}), 400
+    try:
+        amount = float(request.form.get('amount') or 0)
+    except (TypeError, ValueError):
+        amount = 0
+    if amount <= 0:
+        return jsonify({'ok': False, 'error': '金额必须大于 0'}), 400
+    db = get_db()
+    row = db.execute("SELECT * FROM cases WHERE id=?", (case_id,)).fetchone()
+    if not row:
+        db.close()
+        return jsonify({'ok': False, 'error': '案件不存在'}), 404
+    case = _decrypt_case_creds(dict(row))
+    if not _case_access_allowed(db, case, user):
+        db.close()
+        return jsonify({'ok': False, 'error': '无权操作该案件'}), 403
+    cid_row = db.execute("SELECT customer_id FROM users WHERE id=?", (user['user_id'],)).fetchone()
+    cid = cid_row['customer_id'] if cid_row else None
+    db.close()
+    voucher_url = ''
+    file = request.files.get('voucher')
+    if file and file.filename:
+        url, err = _store_upload(file, cid, max_px=800)
+        if err:
+            return jsonify({'ok': False, 'error': err}), 400
+        voucher_url = url
+    db = get_db()
+    cur = db.execute(
+        "INSERT INTO payments (case_id, amount, method, status, payer_name, voucher_url, "
+        "operator, paid_at, notes) VALUES (?, ?, 'transfer', 'pending', ?, ?, ?, ?, ?)",
+        (case_id, amount, (request.form.get('payer_name') or '').strip(), voucher_url,
+         user.get('username', ''),
+         (request.form.get('paid_at') or '').strip() or datetime.date.today().isoformat(),
+         (request.form.get('notes') or '').strip())
+    )
+    db.commit()
+    pid = cur.lastrowid
+    db.close()
+    _audit(user, '客户上传付款凭证', 'payment', pid, f'案件{case_id} ¥{amount}')
+    return jsonify({'ok': True, 'id': pid})
 
 
 @app.route('/trademark/portal')
@@ -2892,16 +3010,24 @@ def api_fees_summary():
         rows = db.execute(
             "SELECT f.*, c.case_no, c.applicant_name FROM fees f LEFT JOIN cases c ON f.case_id=c.id ORDER BY f.created_at DESC"
         ).fetchall()
-        total = db.execute("SELECT COALESCE(SUM(amount),0), COALESCE(SUM(paid),0) FROM fees").fetchone()
+        total = db.execute(
+            "SELECT COALESCE(SUM(CASE WHEN IFNULL(notes,'') LIKE '%作废%' THEN 0 ELSE amount END),0) FROM fees"
+        ).fetchone()
+        paid = db.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='confirmed'").fetchone()[0]
     else:
         rows = db.execute(
             "SELECT f.*, c.case_no, c.applicant_name FROM fees f LEFT JOIN cases c ON f.case_id=c.id "
             "WHERE c.user_id=? ORDER BY f.created_at DESC", (user['user_id'],)
         ).fetchall()
         total = db.execute(
-            "SELECT COALESCE(SUM(f.amount),0), COALESCE(SUM(f.paid),0) FROM fees f "
+            "SELECT COALESCE(SUM(CASE WHEN IFNULL(f.notes,'') LIKE '%作废%' THEN 0 ELSE f.amount END),0) FROM fees f "
             "LEFT JOIN cases c ON f.case_id=c.id WHERE c.user_id=?", (user['user_id'],)
         ).fetchone()
+        paid = db.execute(
+            "SELECT COALESCE(SUM(p.amount),0) FROM payments p "
+            "LEFT JOIN cases c ON p.case_id=c.id WHERE p.status='confirmed' AND c.user_id=?",
+            (user['user_id'],)
+        ).fetchone()[0]
     db.close()
     fee_list = []
     for r in rows:
@@ -2921,13 +3047,181 @@ def api_fees_summary():
     return jsonify({
         'fees': fee_list,
         'total_amount': round(total[0], 2),
-        'total_paid': round(total[1], 2),
-        'unpaid': round(total[0] - total[1], 2),
+        'total_paid': round(paid, 2),
+        'unpaid': round(total[0] - paid, 2),
         'pending_review_amount': round(pending, 2),
         'pending_review_count': pending_count,
         'reviewed_amount': round(reviewed, 2),
         'reviewed_count': reviewed_count,
     })
+
+
+# ─── 57ZG 收款登记 API（线下转账 / 现金等，管理员核对）─────────
+
+PAYMENT_METHODS = {'transfer': '对公转账', 'cash': '现金', 'wechat': '微信',
+                   'alipay': '支付宝', 'other': '其他'}
+PAYMENT_CONFIG_FIELDS = ('payee_name', 'bank_name', 'account_no', 'tax_no', 'contact_phone')
+
+
+def _case_due_paid(db, case_id):
+    """案件应收（排除作废）/ 已收（payments 已确认）/ 待核对（pending）。"""
+    due = db.execute(
+        "SELECT COALESCE(SUM(CASE WHEN IFNULL(notes,'') LIKE '%作废%' THEN 0 ELSE amount END),0) "
+        "FROM fees WHERE case_id=?", (case_id,)
+    ).fetchone()[0]
+    paid = db.execute(
+        "SELECT COALESCE(SUM(amount),0) FROM payments WHERE case_id=? AND status='confirmed'",
+        (case_id,)
+    ).fetchone()[0]
+    pend = db.execute(
+        "SELECT COALESCE(SUM(amount),0), COUNT(*) FROM payments WHERE case_id=? AND status='pending'",
+        (case_id,)
+    ).fetchone()
+    return due, paid, pend[0], pend[1]
+
+
+@app.route('/trademark/api/case/<int:case_id>/payments')
+@role_required('admin')
+def api_case_payments(case_id):
+    db = get_db()
+    rows = db.execute(
+        "SELECT * FROM payments WHERE case_id=? ORDER BY created_at DESC, id DESC", (case_id,)
+    ).fetchall()
+    due, paid, pend_amt, pend_cnt = _case_due_paid(db, case_id)
+    db.close()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d['method_label'] = PAYMENT_METHODS.get(d.get('method') or '', d.get('method') or '')
+        out.append(d)
+    return jsonify({'ok': True, 'payments': out, 'due': round(due, 2), 'paid': round(paid, 2),
+                    'unpaid': round(max(due - paid, 0), 2),
+                    'pending_amount': round(pend_amt, 2), 'pending_count': pend_cnt})
+
+
+@app.route('/trademark/api/case/<int:case_id>/payments', methods=['POST'])
+@role_required('admin')
+def api_case_payments_add(case_id):
+    user = request.current_user
+    data = request.get_json(silent=True) or {}
+    try:
+        amount = float(data.get('amount') or 0)
+    except (TypeError, ValueError):
+        amount = 0
+    if amount <= 0:
+        return jsonify({'ok': False, 'error': '金额必须大于 0'}), 400
+    method = (data.get('method') or 'transfer').strip()
+    if method not in PAYMENT_METHODS:
+        method = 'other'
+    db = get_db()
+    if not db.execute("SELECT id FROM cases WHERE id=?", (case_id,)).fetchone():
+        db.close()
+        return jsonify({'ok': False, 'error': '案件不存在'}), 404
+    cur = db.execute(
+        "INSERT INTO payments (case_id, amount, method, status, payer_name, voucher_url, voucher_note, "
+        "operator, paid_at, confirmed_at, notes) "
+        "VALUES (?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)",
+        (case_id, amount, method, (data.get('payer_name') or '').strip(),
+         data.get('voucher_url') or '', data.get('voucher_note') or '',
+         user.get('username', ''),
+         (data.get('paid_at') or '').strip() or datetime.date.today().isoformat(),
+         (data.get('notes') or '').strip())
+    )
+    db.commit()
+    pid = cur.lastrowid
+    db.close()
+    _audit(user, '登记收款', 'case', case_id, f'¥{amount} {PAYMENT_METHODS[method]}')
+    return jsonify({'ok': True, 'id': pid})
+
+
+@app.route('/trademark/api/payments/<int:pid>/confirm', methods=['POST'])
+@role_required('admin')
+def api_payment_confirm(pid):
+    user = request.current_user
+    db = get_db()
+    row = db.execute("SELECT * FROM payments WHERE id=?", (pid,)).fetchone()
+    if not row:
+        db.close()
+        return jsonify({'ok': False, 'error': '收款记录不存在'}), 404
+    if row['status'] == 'confirmed':
+        db.close()
+        return jsonify({'ok': True, 'already': True})
+    db.execute(
+        "UPDATE payments SET status='confirmed', confirmed_at=CURRENT_TIMESTAMP, operator=?, reject_reason=NULL "
+        "WHERE id=?", (user.get('username', ''), pid)
+    )
+    db.commit()
+    db.close()
+    _audit(user, '确认收款', 'payment', pid, f'案件{row["case_id"]} ¥{row["amount"]}')
+    return jsonify({'ok': True})
+
+
+@app.route('/trademark/api/payments/<int:pid>/reject', methods=['POST'])
+@role_required('admin')
+def api_payment_reject(pid):
+    user = request.current_user
+    data = request.get_json(silent=True) or {}
+    reason = (data.get('reason') or '').strip()
+    if not reason:
+        return jsonify({'ok': False, 'error': '请填写驳回原因'}), 400
+    db = get_db()
+    row = db.execute("SELECT * FROM payments WHERE id=?", (pid,)).fetchone()
+    if not row:
+        db.close()
+        return jsonify({'ok': False, 'error': '收款记录不存在'}), 404
+    db.execute(
+        "UPDATE payments SET status='rejected', reject_reason=?, operator=?, confirmed_at=CURRENT_TIMESTAMP "
+        "WHERE id=?", (reason, user.get('username', ''), pid)
+    )
+    db.commit()
+    db.close()
+    _audit(user, '驳回收款', 'payment', pid, f'案件{row["case_id"]} ¥{row["amount"]} 原因={reason}')
+    return jsonify({'ok': True})
+
+
+@app.route('/trademark/api/payments/pending')
+@role_required('admin')
+def api_payments_pending():
+    db = get_db()
+    rows = db.execute(
+        "SELECT p.*, c.case_no, c.applicant_name FROM payments p "
+        "LEFT JOIN cases c ON p.case_id=c.id WHERE p.status='pending' "
+        "ORDER BY p.created_at ASC, p.id ASC"
+    ).fetchall()
+    db.close()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d['method_label'] = PAYMENT_METHODS.get(d.get('method') or '', d.get('method') or '')
+        out.append(d)
+    total = sum((r['amount'] or 0) for r in rows)
+    return jsonify({'ok': True, 'payments': out, 'count': len(rows), 'amount': round(total, 2)})
+
+
+@app.route('/trademark/api/payment-config')
+@role_required('admin')
+def api_payment_config_get():
+    db = get_db()
+    row = db.execute("SELECT * FROM payment_config WHERE id=1").fetchone()
+    db.close()
+    return jsonify({'ok': True, 'config': dict(row) if row else {}})
+
+
+@app.route('/trademark/api/payment-config', methods=['POST'])
+@role_required('admin')
+def api_payment_config_update():
+    user = request.current_user
+    data = request.get_json(silent=True) or {}
+    vals = [(data.get(k) or '').strip() for k in PAYMENT_CONFIG_FIELDS]
+    db = get_db()
+    db.execute(
+        "UPDATE payment_config SET payee_name=?, bank_name=?, account_no=?, tax_no=?, "
+        "contact_phone=?, updated_at=CURRENT_TIMESTAMP WHERE id=1", vals
+    )
+    db.commit()
+    db.close()
+    _audit(user, '更新收款信息', 'payment_config', 1, f'收款户名={vals[0]}')
+    return jsonify({'ok': True})
 
 
 # ─── 操作审计日志 API ──────────────────────────
@@ -3925,9 +4219,11 @@ def api_dashboard():
         except ValueError:
             grace_oldest_days = None
 
-    # 费用汇总
-    total_fees = db.execute("SELECT COALESCE(SUM(amount),0) FROM fees").fetchone()[0]
-    total_paid = db.execute("SELECT COALESCE(SUM(paid),0) FROM fees").fetchone()[0]
+    # 费用汇总（57ZG：应收排除作废；已收取 payments 已确认）
+    total_fees = db.execute(
+        "SELECT COALESCE(SUM(CASE WHEN IFNULL(notes,'') LIKE '%作废%' THEN 0 ELSE amount END),0) FROM fees"
+    ).fetchone()[0]
+    total_paid = db.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='confirmed'").fetchone()[0]
 
     # 最近案件
     if user['role'] == 'admin':
