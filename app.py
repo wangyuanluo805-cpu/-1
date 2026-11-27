@@ -307,8 +307,10 @@ def _check_magic(file, ext):
     return True, None
 
 
-def _store_upload(file, customer_id, max_px=1500):
-    """校验魔数 → 落盘 private（UUID4 名）→ 建 token。返回 (url, 错误)；失败 url 为 None。"""
+def _store_upload(file, customer_id, max_px=1500, kind='brand'):
+    """校验魔数 → 落盘 private（UUID4 名）→ 建 token。返回 (url, 错误)；失败 url 为 None。
+    kind='brand'   商标图样：≥400px / ≤200KB / 转 JPG（原行为，不得改动）
+    kind='voucher' 收款凭证：保留原图（PNG/JPG 不转换不压缩、PDF 原样），上限 5MB"""
     user = getattr(request, 'current_user', None)
     ip = request.remote_addr or ''
     ua = (request.headers.get('User-Agent') or '')[:200]
@@ -334,6 +336,12 @@ def _store_upload(file, customer_id, max_px=1500):
         if size > PDF_MAX_SIZE:
             return _reject('文件超过 5MB，请压缩后重试')
         fname = uuid.uuid4().hex + '.pdf'
+        fpath = os.path.join(CERTS_DIR, fname)
+        file.save(fpath)
+    elif kind == 'voucher':
+        if size > PDF_MAX_SIZE:
+            return _reject('凭证文件超过 5MB，请压缩后重试')
+        fname = uuid.uuid4().hex + '.' + ('jpg' if ext == 'jpeg' else ext)
         fpath = os.path.join(CERTS_DIR, fname)
         file.save(fpath)
     else:
@@ -2419,7 +2427,7 @@ def api_customer_payments_add():
     voucher_url = ''
     file = request.files.get('voucher')
     if file and file.filename:
-        url, err = _store_upload(file, cid, max_px=800)
+        url, err = _store_upload(file, cid, kind='voucher')
         if err:
             return jsonify({'ok': False, 'error': err}), 400
         voucher_url = url
