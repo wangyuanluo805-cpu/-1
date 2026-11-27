@@ -4,7 +4,7 @@
 部署后冒烟验收脚本（纯标准库：urllib / sqlite3 / subprocess / glob / json）。
 不依赖 requests、Playwright 或任何第三方包。
 
-【指纹口径】EXPECTED_FP 只含 cases|customers|fees|fees合计 四段。audit_log 为只增计数器，
+【指纹口径】EXPECTED_FP 四段：23=cases 条数 | 14=customers 条数 | 24=fees 条数（非收款笔数） | 34400.0=fees 金额合计（不含已作废）。
 单独以 INFO 打印，禁止纳入指纹断言（否则每次登录失败都会误报漂移）。
 
 【凭据说明】本文件内置的默认账号密码为【既有已知公开测试凭据】：
@@ -105,7 +105,8 @@ def main():
     c, _ = req(op2, "GET", BASE + "/case/87/edit")
     add("customer_case87_edit_302", c == 302, c)
 
-    # 4) 数据指纹（audit_log 为只增计数器，单独 INFO 展示，不参与指纹断言）
+    # 4) 数据指纹：cases 条数|customers 条数|fees 条数|fees 金额合计（不含已作废）。
+    #    ⚠ 24 是 fees 条数，不是收款笔数。audit_log 为只增计数器，单独 INFO，不参与断言。
     audit_count = None
     try:
         conn = sqlite3.connect(DB)

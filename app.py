@@ -2311,7 +2311,7 @@ def api_customer_my_cases():
                (SELECT o.order_no FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS order_no,
                (SELECT o.assignee FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS assignee,
                (SELECT o.accepted_at FROM orders o WHERE o.case_id=c.id ORDER BY o.id DESC LIMIT 1) AS accepted_at,
-               (SELECT IFNULL(SUM(f.amount),0) FROM fees f WHERE f.case_id=c.id AND IFNULL(f.notes,'') NOT LIKE '%作废%') AS fee_amount,
+               (SELECT IFNULL(SUM(f.amount),0) FROM fees f WHERE f.case_id=c.id AND f.caliber<>'已作废') AS fee_amount,
                (SELECT IFNULL(SUM(p.amount),0) FROM payments p WHERE p.case_id=c.id AND p.status='confirmed') AS fee_paid
         FROM cases c
         WHERE {cond}
@@ -3011,7 +3011,7 @@ def api_fees_summary():
             "SELECT f.*, c.case_no, c.applicant_name FROM fees f LEFT JOIN cases c ON f.case_id=c.id ORDER BY f.created_at DESC"
         ).fetchall()
         total = db.execute(
-            "SELECT COALESCE(SUM(CASE WHEN IFNULL(notes,'') LIKE '%作废%' THEN 0 ELSE amount END),0) FROM fees"
+            "SELECT COALESCE(SUM(CASE WHEN caliber='已作废' THEN 0 ELSE amount END),0) FROM fees"
         ).fetchone()
         paid = db.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='confirmed'").fetchone()[0]
     else:
@@ -3020,7 +3020,7 @@ def api_fees_summary():
             "WHERE c.user_id=? ORDER BY f.created_at DESC", (user['user_id'],)
         ).fetchall()
         total = db.execute(
-            "SELECT COALESCE(SUM(CASE WHEN IFNULL(f.notes,'') LIKE '%作废%' THEN 0 ELSE f.amount END),0) FROM fees f "
+            "SELECT COALESCE(SUM(CASE WHEN f.caliber='已作废' THEN 0 ELSE f.amount END),0) FROM fees f "
             "LEFT JOIN cases c ON f.case_id=c.id WHERE c.user_id=?", (user['user_id'],)
         ).fetchone()
         paid = db.execute(
@@ -3066,7 +3066,7 @@ PAYMENT_CONFIG_FIELDS = ('payee_name', 'bank_name', 'account_no', 'tax_no', 'con
 def _case_due_paid(db, case_id):
     """案件应收（排除作废）/ 已收（payments 已确认）/ 待核对（pending）。"""
     due = db.execute(
-        "SELECT COALESCE(SUM(CASE WHEN IFNULL(notes,'') LIKE '%作废%' THEN 0 ELSE amount END),0) "
+        "SELECT COALESCE(SUM(CASE WHEN caliber='已作废' THEN 0 ELSE amount END),0) "
         "FROM fees WHERE case_id=?", (case_id,)
     ).fetchone()[0]
     paid = db.execute(
@@ -4221,7 +4221,7 @@ def api_dashboard():
 
     # 费用汇总（57ZG：应收排除作废；已收取 payments 已确认）
     total_fees = db.execute(
-        "SELECT COALESCE(SUM(CASE WHEN IFNULL(notes,'') LIKE '%作废%' THEN 0 ELSE amount END),0) FROM fees"
+        "SELECT COALESCE(SUM(CASE WHEN caliber='已作废' THEN 0 ELSE amount END),0) FROM fees"
     ).fetchone()[0]
     total_paid = db.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='confirmed'").fetchone()[0]
 
