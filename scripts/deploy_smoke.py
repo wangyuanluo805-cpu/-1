@@ -7,11 +7,8 @@
 【指纹口径】EXPECTED_FP 四段：23=cases 条数 | 14=customers 条数 | 24=fees 条数（非收款笔数） | 34400.0=fees 金额合计（不含已作废）。
 单独以 INFO 打印，禁止纳入指纹断言（否则每次登录失败都会误报漂移）。
 
-【凭据说明】本文件内置的默认账号密码为【既有已知公开测试凭据】：
-  admin=beyondream / beyondream
-  client=13147656417 / Luo@1987716
-生产环境请通过环境变量 TM_ADMIN_PASS / TM_CLIENT_PASS
-或命令行参数 --admin-pass / --client-pass 覆盖，避免使用默认测试口令。
+【凭据来源】TM_ADMIN_PASS / TM_CLIENT_PASS 环境变量，或 --admin-pass / --client-pass，
+或 root-only 文件 /root/.trademark_admin_57x、/root/.trademark_client_57x。
 """
 import sys, os, json, glob, sqlite3, subprocess, argparse
 import urllib.request
@@ -72,7 +69,7 @@ def login(opener, user, pwd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--admin-pass", default=os.environ.get("TM_ADMIN_PASS"))
-    ap.add_argument("--client-pass", default=os.environ.get("TM_CLIENT_PASS", "Luo@1987716"))
+    ap.add_argument("--client-pass", default=os.environ.get("TM_CLIENT_PASS"))
     args = ap.parse_args()
 
     # 57X 改密后：TM_ADMIN_PASS → /root/.trademark_admin_57x → 报错退出
@@ -81,6 +78,14 @@ def main():
             args.admin_pass = open("/root/.trademark_admin_57x").read().strip()
         except FileNotFoundError:
             print("ERROR: 未提供 admin 口令（TM_ADMIN_PASS / --admin-pass / /root/.trademark_admin_57x 均不可用）")
+            sys.exit(2)
+
+    # 57X 客户口令回退：TM_CLIENT_PASS / --client-pass → /root/.trademark_client_57x → 报错退出
+    if not args.client_pass:
+        try:
+            args.client_pass = open("/root/.trademark_client_57x").read().strip()
+        except FileNotFoundError:
+            print("ERROR: 未提供 client 口令（TM_CLIENT_PASS / --client-pass / /root/.trademark_client_57x 均不可用）")
             sys.exit(2)
 
     # 1) 服务状态
