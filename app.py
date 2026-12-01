@@ -1441,7 +1441,7 @@ def admin_users():
 # ─── 静态文件 ────────────────────────────────────
 
 @app.route('/trademark/uploads/<filename>')
-@login_required
+@role_required('admin')
 def uploaded_file(filename):
     fname = secure_filename(filename)
     primary = os.path.join(UPLOAD_FOLDER, fname)
