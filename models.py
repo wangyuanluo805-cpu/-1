@@ -225,12 +225,30 @@ def init_db():
         "ALTER TABLE orders ADD COLUMN sla_alerted_at TIMESTAMP",
         "ALTER TABLE orders ADD COLUMN reassigned_at TIMESTAMP",
         "ALTER TABLE orders ADD COLUMN amount REAL",
+        "ALTER TABLE case_items ADD COLUMN mark_id INTEGER",
+        "ALTER TABLE case_registrations ADD COLUMN mark_id INTEGER",
+        "ALTER TABLE case_categories ADD COLUMN mark_id INTEGER",
     ]
     for m in migrations:
         try:
             conn.execute(m)
         except sqlite3.OperationalError:
             pass
+
+    # J1A-2a 一单多标：case_marks 表懒创建（迁移脚本已建则跳过；此处兜底新环境）
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS case_marks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL,
+            trademark_name TEXT NOT NULL,
+            mark_type TEXT,
+            trademark_image TEXT,
+            sort_order INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE
+        )
+    ''')
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_case_marks_case_id ON case_marks(case_id)")
 
     # 一次性回填 monitor_origin（幂等：已填的不再覆盖）
     try:
@@ -249,8 +267,13 @@ def init_db():
     # 迁移：把旧案件的单类别搬进 case_categories
     try:
         conn.execute('''
-            INSERT OR IGNORE INTO case_categories (case_id, category)
-            SELECT id, category FROM cases WHERE category IS NOT NULL AND category != ''
+            INSERT OR IGNORE INTO case_categories (case_id, mark_id, category)
+            SELECT c.id,
+                   (SELECT m.id FROM case_marks m WHERE m.case_id=c.id ORDER BY m.sort_order, m.id LIMIT 1),
+                   c.category
+            FROM cases c
+            WHERE c.category IS NOT NULL AND c.category != ''
+              AND NOT EXISTS (SELECT 1 FROM case_categories cc WHERE cc.case_id=c.id AND cc.category=c.category)
         ''')
     except sqlite3.OperationalError:
         pass
@@ -794,3 +817,35 @@ def generate_deadlines(conn):
         three_year = _add_years(r['registration_date'], 3)
         if three_year and three_year <= today:
             _upsert_deadline(conn, mid, cid, 'three_year', three_year)
+
+
+# ─── J1A-2a 一单多标：case_marks 读写 ───────────────────
+
+def get_case_marks(db, case_id):
+    """返回该案件的全部标（按 sort_order, id 排序），dict 列表。"""
+    rows = db.execute(
+        "SELECT id, case_id, trademark_name, mark_type, trademark_image, sort_order "
+        "FROM case_marks WHERE case_id=? ORDER BY sort_order, id",
+        (case_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def replace_case_marks(db, case_id, marks):
+    """事务内整体重建该案件的标（删旧→插新），返回新 mark_id 列表。
+
+    marks: [{name, mark_type, image, sort_order}]
+    不提交事务；categories/items 的挂载由调用方在同一事务完成。
+    """
+    db.execute("DELETE FROM case_marks WHERE case_id=?", (case_id,))
+    ids = []
+    for i, m in enumerate(marks or []):
+        so = m.get('sort_order', i)
+        if so is None:
+            so = i
+        cur = db.execute(
+            "INSERT INTO case_marks (case_id, trademark_name, mark_type, trademark_image, sort_order) "
+            "VALUES (?,?,?,?,?)",
+            (case_id, (m.get('name') or ''), (m.get('mark_type') or ''),
+             (m.get('image') or ''), so))
+        ids.append(cur.lastrowid)
+    return ids

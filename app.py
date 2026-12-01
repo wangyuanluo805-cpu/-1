@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, redirect, url_for, make_response, jsonify, send_file
-from models import get_db, init_db, import_goods_from_xlsx, ensure_customer, generate_deadlines, backfill_customers
+from models import (get_db, init_db, import_goods_from_xlsx, ensure_customer,
+                    generate_deadlines, backfill_customers, get_case_marks, replace_case_marks)
 from auth import hash_password, verify_password, is_legacy_hash, make_token, verify_token, login_required, admin_required, api_login_required, api_admin_required, role_required
 from utils.crypto import encrypt_field, decrypt_field, mask_field, lookup_hash
 from werkzeug.utils import secure_filename
@@ -465,13 +466,29 @@ def _auto_case_fee(db, case_id, fee_total, package='', mark_type='',
             "SELECT COUNT(*) FROM case_items WHERE case_id=?", (case_id,)).fetchone()[0]
     # 57X 服务端金额复算（观察模式，仅审计不改金额）
     # 57ZF 口径统一走 PRICING + _calc_fee（与 GET /trademark/api/pricing 同源）
+    # J1A-2a：多标案按「每标 category→项数」分别 _calc_fee 后求和；无 case_marks 时退回全案口径
     _pkg = '无忧' if (package or '').strip() == '无忧' else '标准'
-    _rows = db.execute(
-        "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? GROUP BY category",
-        (case_id,)).fetchall()
-    _cat_count = len(_rows)
-    _item_count = sum(r['c'] for r in _rows)
-    _expected = _calc_fee(_pkg, {r['category']: r['c'] for r in _rows})
+    _marks = db.execute(
+        "SELECT id FROM case_marks WHERE case_id=? ORDER BY sort_order, id", (case_id,)).fetchall()
+    if _marks:
+        _cat_count = 0
+        _item_count = 0
+        _expected = 0.0
+        for _m in _marks:
+            _rows = db.execute(
+                "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? AND mark_id=? GROUP BY category",
+                (case_id, _m['id'])).fetchall()
+            _cat_count += len(_rows)
+            _item_count += sum(r['c'] for r in _rows)
+            _expected += _calc_fee(_pkg, {r['category']: r['c'] for r in _rows})
+        _expected = round(_expected, 2)
+    else:
+        _rows = db.execute(
+            "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? GROUP BY category",
+            (case_id,)).fetchall()
+        _cat_count = len(_rows)
+        _item_count = sum(r['c'] for r in _rows)
+        _expected = _calc_fee(_pkg, {r['category']: r['c'] for r in _rows})
     # 57X-R3 守卫：无商品明细则无法复算（api_case_save 路径不写 case_items/case_categories），
     # 此时任何复算都是伪值，一律跳过审计，避免假差异污染 audit_log。
     _can_recalc = (_cat_count > 0 and _item_count > 0)
@@ -500,6 +517,30 @@ def _auto_case_fee(db, case_id, fee_total, package='', mark_type='',
         (case_id, desc, '代理费', round(amount, 2), 0, '订单提交自动生成',
          datetime.date.today().isoformat())
     )
+
+
+def _primary_mark_id(db, case_id, create_if_missing=True):
+    """取案件首标 id；无标且 create_if_missing 时按 cases 现有商标信息补建 1 个标。
+
+    用于写入 case_categories / case_items 时保证 mark_id 非空（新 PK 语义下 NULL 会破坏唯一性）。
+    """
+    row = db.execute(
+        "SELECT id FROM case_marks WHERE case_id=? ORDER BY sort_order, id LIMIT 1",
+        (case_id,)).fetchone()
+    if row:
+        return row['id']
+    if not create_if_missing:
+        return None
+    c = db.execute(
+        "SELECT trademark_name, trademark_type, trademark_image FROM cases WHERE id=?",
+        (case_id,)).fetchone()
+    if not c:
+        return None
+    cur = db.execute(
+        "INSERT INTO case_marks (case_id, trademark_name, mark_type, trademark_image, sort_order) "
+        "VALUES (?,?,?,?,0)",
+        (case_id, c['trademark_name'] or '', c['trademark_type'] or '', c['trademark_image'] or ''))
+    return cur.lastrowid
 
 
 # ─── DOCX 生成辅助 ──────────────────────────────
@@ -1635,9 +1676,77 @@ def api_case_save():
 
         _cid = case_id or new_id
         _ct = (values.get('case_type') or '').strip()
-        # 注册类案件类别同步：'categories' 未出现→不动；出现→按提交值重建（空数组=用户主动全部取消）
+
+        # ── J1A-2a 一单多标接入 ──
+        # 路径 a：payload 含 marks 数组（长度≥1）→ 多标模式
+        # 路径 b：不含 marks → 新建时用 trademark_name/mark_type/image 造 1 个标（单标兼容）
+        # 编辑且未传 marks：不动既有 case_marks（保护多标案，如续展聚合案 case 58）
+        marks_payload = data.get('marks') if (isinstance(data.get('marks'), list) and len(data.get('marks')) > 0) else None
+        mark_defs = []
+        if marks_payload:
+            for i, m in enumerate(marks_payload):
+                if not isinstance(m, dict):
+                    continue
+                mark_defs.append({
+                    'name': (m.get('name') or m.get('trademark_name') or ''),
+                    'mark_type': (m.get('mark_type') or m.get('trademark_type') or ''),
+                    'image': (m.get('image') or m.get('trademark_image') or ''),
+                    'sort_order': i,
+                    'categories': m.get('categories') if isinstance(m.get('categories'), list) else None,
+                    'items': m.get('items') if isinstance(m.get('items'), list) else None,
+                })
+        elif not case_id:
+            mark_defs = [{
+                'name': values.get('trademark_name', '') or '',
+                'mark_type': values.get('trademark_type', '') or '',
+                'image': values.get('trademark_image', '') or '',
+                'sort_order': 0,
+                'categories': data.get('categories') if isinstance(data.get('categories'), list) else None,
+                'items': None,
+            }]
+
+        _marks_wrote_cats = False
+        if mark_defs:
+            _mids = replace_case_marks(db, _cid, mark_defs)
+            if _mids:
+                # cases 首标值回写（向后兼容旧读取）
+                db.execute("UPDATE cases SET trademark_name=?, trademark_image=? WHERE id=?",
+                           (mark_defs[0]['name'], mark_defs[0]['image'], _cid))
+            for _mi, _md in enumerate(mark_defs):
+                _mid = _mids[_mi] if _mi < len(_mids) else None
+                _mcats = _md.get('categories')
+                if isinstance(_mcats, list):
+                    _marks_wrote_cats = True
+                    db.execute("DELETE FROM case_categories WHERE case_id=? AND mark_id=?", (_cid, _mid))
+                    for _c in _mcats:
+                        try:
+                            _v = int(_c)
+                        except (TypeError, ValueError):
+                            continue
+                        if 1 <= _v <= 45:
+                            db.execute(
+                                "INSERT OR IGNORE INTO case_categories (case_id, mark_id, category) VALUES (?,?,?)",
+                                (_cid, _mid, _v))
+                _items = _md.get('items')
+                if isinstance(_items, list):
+                    for _j, _it in enumerate(_items):
+                        if not isinstance(_it, dict):
+                            continue
+                        _code = (_it.get('goods_code') or _it.get('code') or '').strip()
+                        if not _code:
+                            continue
+                        _g = db.execute(
+                            "SELECT category, similar_group, name FROM goods WHERE code=? LIMIT 1",
+                            (_code,)).fetchone()
+                        if _g:
+                            db.execute(
+                                "INSERT INTO case_items (case_id, mark_id, goods_code, goods_name, category, similar_group, sort_order) "
+                                "VALUES (?,?,?,?,?,?,?)",
+                                (_cid, _mid, _code, _g['name'], _g['category'], _g['similar_group'], _j))
+
+        # 注册类案件类别同步（未由 marks 写入时）：'categories' 未出现→不动；出现→按提交值重建（带首标 mark_id）
         # 续展/转让类别来自注册号，严禁覆盖
-        if _ct in ('', 'new') and 'categories' in data and isinstance(data.get('categories'), list):
+        if (not _marks_wrote_cats) and _ct in ('', 'new') and 'categories' in data and isinstance(data.get('categories'), list):
             _cats = []
             for _c in data.get('categories'):
                 try:
@@ -1646,9 +1755,11 @@ def api_case_save():
                     continue
                 if 1 <= _v <= 45:
                     _cats.append(_v)
+            _pmid = _primary_mark_id(db, _cid)
             db.execute("DELETE FROM case_categories WHERE case_id=?", (_cid,))
             for _c in _cats:
-                db.execute("INSERT OR IGNORE INTO case_categories (case_id, category) VALUES (?,?)", (_cid, _c))
+                db.execute("INSERT OR IGNORE INTO case_categories (case_id, mark_id, category) VALUES (?,?,?)",
+                           (_cid, _pmid, _c))
 
         db.commit()
 
@@ -1825,12 +1936,13 @@ def api_case_delete(case_id):
         img_path = _image_filepath(row['trademark_image'])
         if os.path.exists(img_path):
             os.remove(img_path)
-    db.execute("DELETE FROM cases WHERE id=?", (case_id,))
-    # 级联清理子表，防止孤儿残留（57P-R）
-    db.execute("DELETE FROM case_categories WHERE case_id=?", (case_id,))
+    # J1A-2a 级联清理：子表先行（case_items → case_categories → case_registrations → case_marks）再删主表
     db.execute("DELETE FROM case_items WHERE case_id=?", (case_id,))
+    db.execute("DELETE FROM case_categories WHERE case_id=?", (case_id,))
     db.execute("DELETE FROM case_registrations WHERE case_id=?", (case_id,))
+    db.execute("DELETE FROM case_marks WHERE case_id=?", (case_id,))
     db.execute("DELETE FROM case_status_log WHERE case_id=?", (case_id,))
+    db.execute("DELETE FROM cases WHERE id=?", (case_id,))
     # 费用不做物理删除，沿用 #155 处置范本：置零 + 标记作废 + 留痕
     db.execute("""UPDATE fees SET amount=0, paid=0, caliber='已作废',
                   notes = COALESCE(notes,'') || '｜[作废 ' || date('now') || '] 对应案件#' || ? || '已删除，无主残留'
@@ -1859,13 +1971,17 @@ def api_cases():
         rows = db.execute(
             "SELECT c.*, u.username AS owner_name, "
             "COALESCE((SELECT GROUP_CONCAT(cc.category) FROM (SELECT category FROM case_categories WHERE case_id=c.id ORDER BY category) cc), (SELECT GROUP_CONCAT(DISTINCT cr.category) FROM case_registrations cr WHERE cr.case_id=c.id AND cr.category != '')) AS categories, "
-            "(SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count "
+            "(SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count, "
+            "(SELECT COUNT(*) FROM case_marks WHERE case_id=c.id) AS mark_count, "
+            "(SELECT trademark_name FROM case_marks WHERE case_id=c.id ORDER BY sort_order, id LIMIT 1) AS first_mark_name "
             "FROM cases c LEFT JOIN users u ON c.user_id=u.id ORDER BY c.updated_at DESC"
         ).fetchall()
     else:
         rows = db.execute(
             "SELECT c.*, COALESCE((SELECT GROUP_CONCAT(cc.category) FROM (SELECT category FROM case_categories WHERE case_id=c.id ORDER BY category) cc), (SELECT GROUP_CONCAT(DISTINCT cr.category) FROM case_registrations cr WHERE cr.case_id=c.id AND cr.category != '')) AS categories, "
-            "(SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count "
+            "(SELECT COUNT(*) FROM case_items WHERE case_id=c.id) AS item_count, "
+            "(SELECT COUNT(*) FROM case_marks WHERE case_id=c.id) AS mark_count, "
+            "(SELECT trademark_name FROM case_marks WHERE case_id=c.id ORDER BY sort_order, id LIMIT 1) AS first_mark_name "
             "FROM cases c WHERE c.user_id=? ORDER BY c.updated_at DESC",
             (user['user_id'],)
         ).fetchall()
@@ -2628,6 +2744,7 @@ def api_portal_demand():
     )
     case_id = cur.lastrowid
 
+    _pmid = _primary_mark_id(db, case_id)
     item_order = 0
     for c in categories:
         if not isinstance(c, dict):
@@ -2636,8 +2753,8 @@ def api_portal_demand():
         if cat is None:
             continue
         db.execute(
-            "INSERT OR IGNORE INTO case_categories (case_id, category) VALUES (?,?)",
-            (case_id, cat)
+            "INSERT OR IGNORE INTO case_categories (case_id, mark_id, category) VALUES (?,?,?)",
+            (case_id, _pmid, cat)
         )
         goods = c.get('goods') or []
         if isinstance(goods, list):
@@ -2645,9 +2762,9 @@ def api_portal_demand():
                 if not isinstance(g, dict):
                     continue
                 db.execute(
-                    "INSERT INTO case_items (case_id, goods_code, goods_name, category, similar_group, sort_order) "
-                    "VALUES (?,?,?,?,?,?)",
-                    (case_id, (g.get('code') or '').strip(), (g.get('name') or '').strip(),
+                    "INSERT INTO case_items (case_id, mark_id, goods_code, goods_name, category, similar_group, sort_order) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    (case_id, _pmid, (g.get('code') or '').strip(), (g.get('name') or '').strip(),
                      cat, (g.get('similar_group') or '').strip(), item_order)
                 )
                 item_order += 1
@@ -4501,11 +4618,12 @@ def api_case_categories(case_id):
 
     data = request.get_json()
     categories = data.get('categories', [])
+    _pmid = _primary_mark_id(db, case_id)
     db.execute("DELETE FROM case_categories WHERE case_id=?", (case_id,))
     for cat in categories:
         if cat:
-            db.execute("INSERT OR IGNORE INTO case_categories (case_id, category) VALUES (?,?)",
-                       (case_id, int(cat)))
+            db.execute("INSERT OR IGNORE INTO case_categories (case_id, mark_id, category) VALUES (?,?,?)",
+                       (case_id, _pmid, int(cat)))
     db.commit()
     db.close()
     return jsonify({'ok': True, 'categories': [int(c) for c in categories if c]})
@@ -4542,22 +4660,25 @@ def api_case_items_save(case_id):
     if row and user['role'] != 'admin' and row['user_id'] != user['user_id']:
         db.close()
         return jsonify({'ok': False, 'error': '无权修改'}), 403
+    _pmid = data.get('mark_id')
+    if _pmid is None:
+        _pmid = _primary_mark_id(db, case_id)
     db.execute("DELETE FROM case_items WHERE case_id=?", (case_id,))
     for i, code in enumerate(codes):
         g = db.execute("SELECT category, similar_group, name FROM goods WHERE code=? LIMIT 1", (code,)).fetchone()
         if g:
             db.execute(
-                "INSERT INTO case_items (case_id, goods_code, goods_name, category, similar_group, sort_order) VALUES (?,?,?,?,?,?)",
-                (case_id, code, g['name'], g['category'], g['similar_group'], i)
+                "INSERT INTO case_items (case_id, mark_id, goods_code, goods_name, category, similar_group, sort_order) VALUES (?,?,?,?,?,?,?)",
+                (case_id, _pmid, code, g['name'], g['category'], g['similar_group'], i)
             )
     # 同步类别：仅新案件按 items distinct 重建 case_categories（续展/转让类别来自注册号，不动）
     ct = db.execute("SELECT case_type FROM cases WHERE id=?", (case_id,)).fetchone()
     if ct and ct['case_type'] == 'new':
         db.execute("DELETE FROM case_categories WHERE case_id=?", (case_id,))
         db.execute(
-            "INSERT INTO case_categories (case_id, category) "
-            "SELECT DISTINCT ?, category FROM case_items WHERE case_id=? ORDER BY category",
-            (case_id, case_id)
+            "INSERT INTO case_categories (case_id, mark_id, category) "
+            "SELECT DISTINCT ?, ?, category FROM case_items WHERE case_id=? ORDER BY category",
+            (case_id, _pmid, case_id)
         )
     db.commit()
     db.close()
@@ -4681,6 +4802,21 @@ def api_case_get(case_id):
     ).fetchone()
     case['categories'] = agg['categories'] or ''
     case['item_count'] = agg['item_count']
+    # J1A-2a：每标类别数 / 商品项数（2b 前端用，本批只供数据）
+    _mrows = db.execute(
+        "SELECT id, trademark_name, mark_type, trademark_image, sort_order FROM case_marks "
+        "WHERE case_id=? ORDER BY sort_order, id", (case_id,)).fetchall()
+    _marks = []
+    for m in _mrows:
+        _cc = db.execute("SELECT COUNT(DISTINCT category) FROM case_categories WHERE case_id=? AND mark_id=?",
+                         (case_id, m['id'])).fetchone()[0]
+        _ic = db.execute("SELECT COUNT(*) FROM case_items WHERE case_id=? AND mark_id=?",
+                         (case_id, m['id'])).fetchone()[0]
+        _marks.append({
+            'id': m['id'], 'trademark_name': m['trademark_name'], 'mark_type': m['mark_type'],
+            'trademark_image': m['trademark_image'], 'sort_order': m['sort_order'],
+            'category_count': _cc, 'item_count': _ic})
+    case['marks'] = _marks
     db.close()
     return jsonify(case)
 
