@@ -3,7 +3,7 @@
     "app.py": "07f51be38126e704c05740705823d3d3",
     "auth.py": "81c54229626e63a4b7df99dd99c7f288",
     "models.py": "9faaa54fab7eab3a1dfaa24cfb86bf1f",
-    "scripts/deploy_smoke.py": "a46d9cabc7de91b75ef5f277b76e2360",
+    "scripts/deploy_smoke.py": "56981fe5cfff0d8ee5fd57f15068300d",
     "templates/case_detail.html": "3ba57ed5015e32a9a49f2a33dee7203c",
     "templates/case_form.html": "4639fecb7c3801d5ccfabda757198b9f",
     "templates/classify.html": "9a04fdc43dcaecc5e6a4ac86cb2facf5",

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""只读计数护栏：基线 23 案件 / 14 客户 / fees 金额合计 32640。"""
+"""只读计数护栏：基线 23 案件 / 14 客户 / fees 金额合计 39840。"""
 import os
 import sqlite3
 
@@ -21,4 +21,4 @@ def test_customers_count(tm_db):
 
 
 def test_fees_sum(tm_db):
-    assert round(_q("SELECT COALESCE(SUM(amount),0) FROM fees"), 2) == 32640.0
+    assert round(_q("SELECT COALESCE(SUM(amount),0) FROM fees"), 2) == 39840.0

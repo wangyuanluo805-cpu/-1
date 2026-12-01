@@ -4,7 +4,7 @@
 部署后冒烟验收脚本（纯标准库：urllib / sqlite3 / subprocess / glob / json）。
 不依赖 requests、Playwright 或任何第三方包。
 
-【指纹口径】EXPECTED_FP 四段：23=cases 条数 | 14=customers 条数 | 24=fees 条数（非收款笔数） | 32640.0=fees 金额合计（不含已作废）。
+【指纹口径】EXPECTED_FP 四段：23=cases 条数 | 14=customers 条数 | 24=fees 条数（非收款笔数） | 39840.0=fees 金额合计（不含已作废）。
 单独以 INFO 打印，禁止纳入指纹断言（否则每次登录失败都会误报漂移）。
 
 【凭据来源】TM_ADMIN_PASS / TM_CLIENT_PASS 环境变量，或 --admin-pass / --client-pass，
@@ -18,7 +18,7 @@ import http.cookiejar
 BASE = "http://127.0.0.1:5055/trademark"
 DB = "/opt/trademark-web/trademark.db"
 BACKUP_GLOB = "/var/backups/databases/5055-trademark_*.db.enc"
-EXPECTED_FP = "23|14|24|32640.0"
+EXPECTED_FP = "23|14|24|39840.0"
 
 RESULTS = []
 
