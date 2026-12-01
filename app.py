@@ -4360,72 +4360,114 @@ def api_goods_groups():
     return jsonify([{'code': r['similar_group'], 'count': r['cnt']} for r in rows])
 
 
+def _norm_name(s):
+    """名称归一：全角括号→半角、去所有空白、去书名号/引号、转小写。"""
+    if s is None:
+        return ''
+    s = str(s).replace('（', '(').replace('）', ')')
+    s = re.sub(r'\s+', '', s)  # 含全角空格 U+3000
+    for ch in '《》「」“”"':
+        s = s.replace(ch, '')
+    return s.lower()
+
+
+def _needs_norm_scan(q):
+    """查询串含全角/空白/书名号/引号时，SQL LIKE 无法归一，需回退 Python 全量过滤。"""
+    return bool(re.search(r'[　！-～《》「」“”"\s]', q))
+
+
 @app.route('/trademark/api/goods/search')
 @api_login_required
 def api_goods_search():
-    """跨类商品检索：名称模糊 + 编码前缀，按 (类别, 编码) 合并别名"""
+    """跨类商品检索：名称模糊(归一) + 编码前缀；同(类别,编码)多名返回多条并标注 ambiguous"""
     q = (request.args.get('q') or '').strip()
     if not q:
-        return jsonify({'total': 0, 'items': []})
+        return jsonify({'total': 0, 'items': [], 'truncated': False})
     category = request.args.get('category', type=int)
-    limit = request.args.get('limit', default=50, type=int)
-    limit = max(1, min(limit or 50, 5000))
-    conds = ["(name LIKE ? OR code LIKE ?)"]
-    params = ['%' + q + '%', q + '%']
-    if category:
-        conds.append("category=?")
-        params.append(category)
-    where = " AND ".join(conds)
+    limit = request.args.get('limit', default=200, type=int)
+    limit = max(1, min(limit or 200, 500))
+    nq = _norm_name(q)
+    ql = q.lower()
     db = get_db()
-    total = db.execute(
-        "SELECT COUNT(DISTINCT category || '|' || code) FROM goods WHERE " + where,
-        params
-    ).fetchone()[0]
-    rows = db.execute(
-        "SELECT category, similar_group, code, name, is_standard FROM goods WHERE " + where +
-        " ORDER BY category, similar_group, code, name",
-        params
-    ).fetchall()
+    if _needs_norm_scan(q):
+        sql = "SELECT category, similar_group, code, name, is_standard FROM goods"
+        params = []
+        if category:
+            sql += " WHERE category=?"
+            params.append(category)
+        sql += " ORDER BY category, similar_group, code, name"
+        rows = db.execute(sql, params).fetchall()
+        rows = [r for r in rows
+                if (nq and nq in _norm_name(r['name']))
+                or (r['code'] or '').lower().startswith(ql)]
+    else:
+        conds = ["(name LIKE ? OR code LIKE ?)"]
+        params = ['%' + q + '%', q + '%']
+        if category:
+            conds.append("category=?")
+            params.append(category)
+        rows = db.execute(
+            "SELECT category, similar_group, code, name, is_standard FROM goods WHERE " +
+            " AND ".join(conds) + " ORDER BY category, similar_group, code, name",
+            params
+        ).fetchall()
     db.close()
-    merged = {}
+    groups = {}
     order = []
     for r in rows:
         key = (r['category'], r['code'])
-        if key not in merged:
-            if len(order) >= limit:
-                continue
-            merged[key] = {
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        if all(x['name'] != r['name'] for x in groups[key]):
+            groups[key].append({
                 'category': r['category'],
                 'similar_group': r['similar_group'],
                 'code': r['code'],
                 'name': r['name'],
                 'is_standard': r['is_standard'],
                 'aliases': []
-            }
-            order.append(key)
-        elif r['name'] != merged[key]['name'] and r['name'] not in merged[key]['aliases']:
-            merged[key]['aliases'].append(r['name'])
-    items = [merged[k] for k in order]
-    return jsonify({'total': total, 'items': items})
+            })
+    all_items = []
+    for key in order:
+        names = groups[key]
+        ambiguous = len(names) > 1
+        for x in names:
+            x['ambiguous'] = ambiguous
+            all_items.append(x)
+    total = len(all_items)
+    truncated = total > limit
+    return jsonify({'total': total, 'items': all_items[:limit], 'truncated': truncated})
 
 
 @app.route('/trademark/api/goods/category-hits')
 @api_login_required
 def api_goods_category_hits():
-    """按商品/服务名称反查命中的类别（类别搜索、关键词选类共用）"""
+    """按商品/服务名称反查命中的类别（类别搜索、关键词选类共用；名称经 _norm_name 归一）"""
     q = (request.args.get('q') or '').strip()
     if not q:
         return jsonify({'hits': []})
     limit = request.args.get('limit', default=20, type=int)
     limit = max(1, min(limit or 20, 50))
+    nq = _norm_name(q)
     db = get_db()
-    rows = db.execute(
-        "SELECT category, COUNT(*) AS cnt FROM goods WHERE name LIKE ? "
-        "GROUP BY category ORDER BY cnt DESC LIMIT ?",
-        ('%' + q + '%', limit)
-    ).fetchall()
+    if _needs_norm_scan(q):
+        rows = db.execute("SELECT category, name FROM goods").fetchall()
+        cnt = {}
+        for r in rows:
+            if nq and nq in _norm_name(r['name']):
+                cnt[r['category']] = cnt.get(r['category'], 0) + 1
+        hits = sorted(({'category': c, 'count': n} for c, n in cnt.items()),
+                      key=lambda x: -x['count'])[:limit]
+    else:
+        rows = db.execute(
+            "SELECT category, COUNT(*) AS cnt FROM goods WHERE name LIKE ? "
+            "GROUP BY category ORDER BY cnt DESC LIMIT ?",
+            ('%' + q + '%', limit)
+        ).fetchall()
+        hits = [{'category': r['category'], 'count': r['cnt']} for r in rows]
     db.close()
-    return jsonify({'hits': [{'category': r['category'], 'count': r['cnt']} for r in rows]})
+    return jsonify({'hits': hits})
 
 
 @app.route('/trademark/api/group-names')

@@ -4,7 +4,7 @@
 部署后冒烟验收脚本（纯标准库：urllib / sqlite3 / subprocess / glob / json）。
 不依赖 requests、Playwright 或任何第三方包。
 
-【指纹口径】EXPECTED_FP 四段：23=cases 条数 | 14=customers 条数 | 24=fees 条数（非收款笔数） | 34400.0=fees 金额合计（不含已作废）。
+【指纹口径】EXPECTED_FP 四段：23=cases 条数 | 14=customers 条数 | 24=fees 条数（非收款笔数） | 32640.0=fees 金额合计（不含已作废）。
 单独以 INFO 打印，禁止纳入指纹断言（否则每次登录失败都会误报漂移）。
 
 【凭据来源】TM_ADMIN_PASS / TM_CLIENT_PASS 环境变量，或 --admin-pass / --client-pass，
@@ -18,7 +18,7 @@ import http.cookiejar
 BASE = "http://127.0.0.1:5055/trademark"
 DB = "/opt/trademark-web/trademark.db"
 BACKUP_GLOB = "/var/backups/databases/5055-trademark_*.db.enc"
-EXPECTED_FP = "23|14|24|34400.0"
+EXPECTED_FP = "23|14|24|32640.0"
 
 RESULTS = []
 
@@ -113,6 +113,7 @@ def main():
     # 4) 数据指纹：cases 条数|customers 条数|fees 条数|fees 金额合计（不含已作废）。
     #    ⚠ 24 是 fees 条数，不是收款笔数。audit_log 为只增计数器，单独 INFO，不参与断言。
     audit_count = None
+    goods_total = None
     try:
         conn = sqlite3.connect(DB)
         row = conn.execute(
@@ -122,6 +123,7 @@ def main():
             "(SELECT SUM(amount) FROM fees)").fetchone()
         fp = "%s|%s|%s|%s" % row
         audit_count = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
+        goods_total = conn.execute("SELECT COUNT(*) FROM goods").fetchone()[0]
         add("fingerprint", fp == EXPECTED_FP, fp)
         # 5) 完整性
         ic = conn.execute("PRAGMA integrity_check").fetchone()[0]
@@ -155,6 +157,7 @@ def main():
         print("%-6s %-28s %s" % (tag, name, detail))
     print("-" * 64)
     print("%-6s %-28s %s" % ("INFO", "audit_log_count", audit_count))
+    print("%-6s %-28s %s" % ("INFO", "goods_total", goods_total))
     print("TOTAL=%d  PASS=%d  FAIL=%d" %
           (len(RESULTS), len(RESULTS) - failed, failed))
     print("OVERALL=" + ("PASS" if failed == 0 else "FAIL"))

@@ -260,7 +260,8 @@ body.embed-mode .gb-tree{max-height:calc(100vh - 120px);}
         + '<div class="cell-grp">' + esc(it.similar_group || '—') + '</div>'
         + '</div>';
     }).join('');
-    panelEl.innerHTML = head + rows
+    var trunc = (d && d.truncated) ? '<div class="res-meta" style="color:#92400e;background:#fef3c7;border-radius:6px;padding:4px 8px;margin-top:6px;">结果较多，已显示前 200 条，请补充关键词</div>' : '';
+    panelEl.innerHTML = head + rows + trunc
       + '<div class="res-meta">共 ' + total + ' 条，显示前 ' + items.length + ' 条</div>';
   }
 
@@ -269,7 +270,7 @@ body.embed-mode .gb-tree{max-height:calc(100vh - 120px);}
     if (!q) { showHint(); return; }
     document.body.classList.add('searching');
     panelEl.innerHTML = '<div class="loading">搜索中…</div>';
-    fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q))
+    fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q) + '&limit=200')
       .then(function(r){ return r.json(); })
       .then(function(d){
         if (!d || d.items === undefined) {

@@ -459,6 +459,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
           <div class="gempty" x-show="!activeCat && !goodSearch.trim()">← 先选择类别</div>
           <div class="gempty" x-show="activeCat && !activeGroup && !goodSearch.trim()">← 先选择类似群</div>
           <div class="gempty" x-show="goodSearch.trim() && !searchHitCount">未找到匹配商品</div>
+          <div class="gtrunc" x-show="goodSearch.trim() && searchTruncated" style="padding:6px 10px;font-size:0.76rem;color:#92400e;background:#fef3c7;border-radius:6px;margin:4px 0;">结果较多，已显示前 200 条，请补充关键词</div>
           <div x-show="!goodSearch.trim()">
             <template x-for="g in visibleGoods" :key="g.category + '|' + g.code">
               <div class="good-row" @click="toggleGoods(g)">
@@ -583,6 +584,7 @@ function orderPage() {
     goodSearch: '',
     searchResults: [],
     searchHitCount: 0,
+    searchTruncated: false,
     showTagHelp: false,
     _nonStdConfirmed: false,
     selectedGoods: [],  // [{code,name,category,similar_group}]
@@ -962,12 +964,13 @@ function orderPage() {
 
     async runGoodSearch() {
       var q = (this.goodSearch || '').trim();
-      if (!q) { this.searchResults = []; this.searchHitCount = 0; return; }
-      var r = await fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q) + '&limit=5000');
+      if (!q) { this.searchResults = []; this.searchHitCount = 0; this.searchTruncated = false; return; }
+      var r = await fetch('/trademark/api/goods/search?q=' + encodeURIComponent(q) + '&limit=200');
       var d = await r.json();
       if ((this.goodSearch || '').trim() !== q) return;
       this.searchResults = (d && d.items) || [];
       this.searchHitCount = (d && d.total) || 0;
+      this.searchTruncated = !!(d && d.truncated);
     },
 
     scrollToSelected() {
