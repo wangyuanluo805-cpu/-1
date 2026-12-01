@@ -24,3 +24,4 @@ static/_selfcheck.json
 /renewal_form.html
 /transfer_form.html
 templates/*.bak*
+evidence/
