@@ -2098,7 +2098,8 @@ def api_customer_update(customer_id):
     if (data.get('contact_phone') or '').strip() and not _is_valid_mobile(data.get('contact_phone')):
         return jsonify({'ok': False, 'error': '手机号应为 11 位，以 1 开头'}), 400
     fields = ['name', 'credit_code', 'contact_person', 'contact_phone',
-              'contact_address', 'email', 'agent_org', 'level']
+              'contact_address', 'email', 'agent_org', 'level',
+              'province', 'city', 'district', 'street']
     updates = []
     params = []
     for f in fields:
@@ -2162,7 +2163,7 @@ def api_deadline_status(deadline_id):
 
 
 @app.route('/trademark/customer/<int:customer_id>')
-@login_required
+@role_required('admin')
 def customer_detail_page(customer_id):
     user = request.current_user
     embed = request.args.get('embed') == '1'

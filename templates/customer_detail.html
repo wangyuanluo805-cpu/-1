@@ -6,8 +6,10 @@
 <title>客户档案 · 天盛知合</title>
 <script src="/trademark/static/js/alpine.min.js" defer></script>
 <script src="/trademark/static/js/timelocal.js?v=1"></script>
+<script src="/trademark/static/js/region_mixin.js"></script>
 <link rel="stylesheet" href="/trademark/static/css/style.css?v=18">
 <style>
+  [x-cloak]{display:none!important;}
   /* 客户档案（docketing 工作台）专属样式 */
   .deadline-item {
     display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem 1rem;
@@ -73,7 +75,7 @@
       <div><div class="text-xs" style="color:#9ca3af">联系电话</div><div x-text="customer.contact_phone||'—'"></div></div>
       <div><div class="text-xs" style="color:#9ca3af">邮箱</div><div x-text="customer.email||'—'"></div></div>
       <div><div class="text-xs" style="color:#9ca3af">代理机构</div><div x-text="customer.agent_org||'—'"></div></div>
-      <div><div class="text-xs" style="color:#9ca3af">联系地址</div>
+      <div><div class="text-xs" style="color:#9ca3af">联系地址{% if user.role == 'admin' %}<button type="button" x-show="isAdmin" @click="openAddrEdit()" style="margin-left:0.4rem;color:#2563eb;background:none;border:none;cursor:pointer;padding:0;font-size:0.7rem">编辑</button>{% endif %}</div>
         <template x-if="customer.province"><div>
           <div x-text="(customer.province||'') + ' ' + (customer.city||'') + ' ' + (customer.district||'')"></div>
           <div x-text="customer.street||''"></div>
@@ -81,6 +83,28 @@
         <template x-if="!customer.province"><div x-text="customer.contact_address||'—'"></div></template>
       </div>
     </div>
+    {% if user.role == 'admin' %}
+    <div class="p-4" x-show="editingAddr && isAdmin" x-cloak style="border-top:1px solid #eef2f7">
+      <div class="text-xs" style="color:#9ca3af;margin-bottom:0.5rem">编辑联系地址（省/市/区必选）</div>
+      <div class="flex" style="flex-wrap:wrap;gap:0.5rem;align-items:center">
+        <select x-model="addrProvince" @change="onProvinceChange()" class="form-input" style="min-width:110px">
+          <option value="">省</option>
+          <template x-for="p in getProvinces()" :key="p"><option :value="p" x-text="p"></option></template>
+        </select>
+        <select x-model="addrCity" @change="onCityChange()" class="form-input" style="min-width:110px">
+          <option value="">市</option>
+          <template x-for="c in getCities()" :key="c"><option :value="c" x-text="c"></option></template>
+        </select>
+        <select x-model="addrDistrict" @change="syncAddress()" class="form-input" style="min-width:110px">
+          <option value="">区/县</option>
+          <template x-for="d in getDistricts()" :key="d"><option :value="d" x-text="d"></option></template>
+        </select>
+        <input type="text" x-model="addrDetail" @input="syncAddress()" class="form-input" placeholder="街道/门牌" style="flex:1;min-width:160px">
+        <button type="button" class="btn btn-primary btn-sm" @click="saveAddr()" :disabled="savingAddr" x-text="savingAddr?'保存中…':'保存'"></button>
+        <button type="button" class="btn btn-outline btn-sm" @click="editingAddr=false">取消</button>
+      </div>
+    </div>
+    {% endif %}
   </div>
 
   <!-- 期限事件看板（核心） -->
@@ -208,7 +232,7 @@
 
 <script>
 function customerDetail() {
-  return {
+  return Object.assign({
     customerId: {{ customer_id }},
     isAdmin: {{ 'true' if user.role == 'admin' else 'false' }},
     customer: {},
@@ -216,6 +240,7 @@ function customerDetail() {
     summary: {trademark_count:0, case_count:0, pending_deadline_count:0, unpaid_amount:0},
     followForm: {channel:'电话', content:''},
     loading: true,
+    editingAddr: false, savingAddr: false, form: {applicant_address:''},
 
     async load() {
       var r = await fetch('/trademark/api/customer/'+this.customerId);
@@ -268,8 +293,53 @@ function customerDetail() {
         body:JSON.stringify(this.followForm)
       });
       if (r.ok) { this.followForm.content=''; this.load(); }
+    },
+
+    openAddrEdit() {
+      this.initRegion('');
+      if (this.customer.province) {
+        this.addrProvince = this.customer.province;
+        this.addrCity = this.customer.city || '';
+        this.addrDistrict = this.customer.district || '';
+        this.addrDetail = this.customer.street || '';
+      } else if (this.customer.contact_address) {
+        this.addrProvince = ''; this.addrCity = ''; this.addrDistrict = ''; this.addrDetail = '';
+        this.parseAddress(this.customer.contact_address);
+      } else {
+        this.addrProvince = ''; this.addrCity = ''; this.addrDistrict = ''; this.addrDetail = '';
+      }
+      this.editingAddr = true;
+    },
+
+    async saveAddr() {
+      if (!this.addrProvince || !this.addrCity || !this.addrDistrict) {
+        alert('请选择省/市/区');
+        return;
+      }
+      var addr = this.addrProvince + this.addrCity + this.addrDistrict + (this.addrDetail || '');
+      this.savingAddr = true;
+      try {
+        var r = await fetch('/trademark/api/customer/'+this.customerId, {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({province:this.addrProvince, city:this.addrCity,
+            district:this.addrDistrict, street:this.addrDetail || '', contact_address: addr})
+        });
+        if (r.ok) {
+          this.customer.province = this.addrProvince;
+          this.customer.city = this.addrCity;
+          this.customer.district = this.addrDistrict;
+          this.customer.street = this.addrDetail || '';
+          this.customer.contact_address = addr;
+          this.editingAddr = false;
+        } else {
+          alert('保存失败，请重试');
+        }
+      } catch (e) {
+        alert('保存失败，请重试');
+      }
+      this.savingAddr = false;
     }
-  };
+  }, regionMixin());
 }
 </script>
 </body>
