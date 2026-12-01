@@ -1,9 +1,13 @@
 import sqlite3
 import os
 import re
+import sys
 import datetime
 
 from utils.crypto import encrypt_field, decrypt_field, lookup_hash
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts'))
+from region_parse import parse_region
 
 DB_PATH = os.environ.get('TM_DB') or os.path.join(os.path.dirname(__file__), 'trademark.db')
 
@@ -676,17 +680,26 @@ def ensure_customer(db, credit_code='', name='', contact_person='', contact_phon
                 else:
                     fills.append(f"{field}=?")
                     params.append(val)
+                    if field == 'contact_address':
+                        prov, city, dist, street = parse_region(val)
+                        for col, cv in (('province', prov), ('city', city),
+                                        ('district', dist), ('street', street)):
+                            if cv and not (row[col] or '').strip():
+                                fills.append(f"{col}=?")
+                                params.append(cv)
         if fills:
             db.execute("UPDATE customers SET " + ", ".join(fills) +
                        ", updated_at=CURRENT_TIMESTAMP WHERE id=?", params + [cid])
         return cid
 
+    prov, city, dist, street = parse_region(contact_address or '')
     cur = db.execute(
-        "INSERT INTO customers (customer_no, name, credit_code, credit_code_hash, contact_person, contact_phone, contact_address, email, agent_org, applicant_type, industry, id_number) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO customers (customer_no, name, credit_code, credit_code_hash, contact_person, contact_phone, contact_address, email, agent_org, applicant_type, industry, id_number, province, city, district, street) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (_next_customer_no(db, datetime.date.today().strftime('%Y%m%d')),
          name, encrypt_field(credit_code), cc_hash, contact_person or '', contact_phone or '', contact_address or '', email or '', agent_org or '',
-         applicant_type or '', industry or '', encrypt_field(id_number))
+         applicant_type or '', industry or '', encrypt_field(id_number),
+         prov, city, dist, street)
     )
     return cur.lastrowid
 

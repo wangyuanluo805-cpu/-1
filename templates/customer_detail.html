@@ -73,7 +73,13 @@
       <div><div class="text-xs" style="color:#9ca3af">联系电话</div><div x-text="customer.contact_phone||'—'"></div></div>
       <div><div class="text-xs" style="color:#9ca3af">邮箱</div><div x-text="customer.email||'—'"></div></div>
       <div><div class="text-xs" style="color:#9ca3af">代理机构</div><div x-text="customer.agent_org||'—'"></div></div>
-      <div><div class="text-xs" style="color:#9ca3af">联系地址</div><div x-text="customer.contact_address||'—'"></div></div>
+      <div><div class="text-xs" style="color:#9ca3af">联系地址</div>
+        <template x-if="customer.province"><div>
+          <div x-text="(customer.province||'') + ' ' + (customer.city||'') + ' ' + (customer.district||'')"></div>
+          <div x-text="customer.street||''"></div>
+        </div></template>
+        <template x-if="!customer.province"><div x-text="customer.contact_address||'—'"></div></template>
+      </div>
     </div>
   </div>
 
