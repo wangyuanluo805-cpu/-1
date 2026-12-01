@@ -70,7 +70,7 @@
 | 登录 | `https://tianshengzhihe.com.cn/trademark/login` |
 | 案件列表 | `https://tianshengzhihe.com.cn/trademark/` |
 
-**登录账号**：beyondream / beyondream
+**登录账号**：beyondream（口令见 /root/.trademark_admin_57x，禁止写入仓库内任何文件）
 
 **功能**：新建案件 → 填写申请人信息（含商标图样上传） → 搜索勾选商品 → 预览打印确认书 → 锁定案件 → 下载商标局导入表(.xlsx)
 
