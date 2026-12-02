@@ -1428,7 +1428,7 @@ def goods_select(case_id):
         db.close()
         return "案件不存在", 404
     case = dict(row)
-    if user['role'] != 'admin' and case.get('user_id') != user['user_id']:
+    if not _case_access_allowed(db, case, user):
         db.close()
         return "无权查看此案件", 403
     cats = db.execute(
@@ -1453,7 +1453,7 @@ def confirm(case_id):
         db.close()
         return "案件不存在", 404
     case = dict(row)
-    if user['role'] != 'admin' and case.get('user_id') != user['user_id']:
+    if not _case_access_allowed(db, case, user):
         db.close()
         return "无权查看此案件", 403
     items = db.execute(
