@@ -231,6 +231,25 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   .gthree[data-step="good"] .gcol-good{display:flex;}
 }
 
+/* J1A-2b 一单多标 */
+.saved-marks{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.saved-mark-card{display:flex;align-items:center;gap:8px;border:1px solid #e5e7eb;border-radius:10px;padding:6px 8px;background:#f8fafc;max-width:100%;}
+.smc-img{width:36px;height:36px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #eee;flex:0 0 auto;}
+.smc-body{display:flex;flex-direction:column;min-width:0;}
+.smc-name{font-size:13px;color:#1f2937;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;}
+.smc-meta{font-size:11px;color:#6b7280;}
+.smc-del{border:none;background:transparent;color:#9ca3af;font-size:16px;cursor:pointer;padding:4px 6px;line-height:1;flex:0 0 auto;}
+.smc-del:hover{color:#dc2626;}
+.addmark-bar{margin-top:6px;padding-top:14px;border-top:1px dashed #e5e7eb;display:flex;flex-direction:column;gap:6px;}
+.addmark-hint{font-size:12px;color:#6b7280;line-height:1.5;}
+.foot-stat-multi{flex-direction:column;align-items:flex-start;gap:4px;}
+.mark-subtotals{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:#374151;}
+.mark-subtotals .ms{white-space:nowrap;}
+.mark-subtotals .ms b{color:#1f2937;}
+@media (max-width: 768px){
+  .saved-mark-card{flex:1 1 100%;}
+  .smc-name{max-width:none;}
+}
 .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;z-index:200;max-width:90%;text-align:center;}
 </style>
 <link rel="icon" type="image/svg+xml" href="/trademark/static/favicon.svg?v=1">
@@ -270,6 +289,20 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   <!-- 商标信息 -->
   <div class="card">
     <div class="sec-t"><span>填写商标信息<span class="req">*</span></span></div>
+
+    <!-- J1A-2b 已暂存商标卡片 -->
+    <div class="saved-marks" x-show="savedMarks.length > 0" x-cloak>
+      <template x-for="(m, i) in savedMarks" :key="'sm' + i">
+        <div class="saved-mark-card">
+          <img class="smc-img" :src="m.imageUrl" alt="" x-show="m.imageUrl">
+          <div class="smc-body">
+            <div class="smc-name" x-text="m.name || '（图形商标）'"></div>
+            <div class="smc-meta"><span x-text="_markCats(m.goods)"></span> 类 · <span x-text="m.goods.length"></span> 项</div>
+          </div>
+          <button type="button" class="smc-del" title="删除该商标" @click="removeSavedMark(i)">×</button>
+        </div>
+      </template>
+    </div>
 
     <div class="type-tabs">
       <div class="type-tab" :class="{active: markType==='文字'}" @click="markType='文字'">文字</div>
@@ -313,6 +346,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
       <label>商标说明</label>
       <textarea x-model="tmDesc" placeholder="选填。如：该商标由中文「天盛知合」及图形组成，指定颜色为蓝色……"></textarea>
       <div class="hint"><a href="javascript:void(0)" class="tip-trigger" @click="toggleTip('desc', $event.currentTarget)" @mouseenter="tipEnter('desc', $event.currentTarget)" @mouseleave="tipLeave()">如何填写？</a></div>
+    </div>
+
+    <!-- J1A-2b 添加另一个商标 -->
+    <div class="addmark-bar">
+      <button type="button" class="btn btn-sm btn-outline" @click="addMark()">＋ 添加另一个商标</button>
+      <div class="addmark-hint">需要注册多个商标？填好当前商标后点此暂存，再逐个添加；最后点「下一步」一起提交。</div>
     </div>
 
     <!-- 帮助浮层 -->
@@ -529,13 +568,26 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 <!-- 底部固定费用栏 -->
 <div class="footbar">
   <div class="footbar-in">
-    <div class="foot-stat">
-      <span>类别 <span class="n" x-text="fee.catCount"></span> 类</span>
-      <span>商品 <span class="n" x-text="fee.itemCount"></span> 项</span>
-      <span x-show="fee.extra > 0">超出费 ¥<span x-text="fee.extra"></span></span>
-    </div>
+    <template x-if="savedMarks.length === 0">
+      <div class="foot-stat">
+        <span>类别 <span class="n" x-text="fee.catCount"></span> 类</span>
+        <span>商品 <span class="n" x-text="fee.itemCount"></span> 项</span>
+        <span x-show="fee.extra > 0">超出费 ¥<span x-text="fee.extra"></span></span>
+      </div>
+    </template>
+    <template x-if="savedMarks.length > 0">
+      <div class="foot-stat foot-stat-multi">
+        <span>共 <span class="n" x-text="savedMarks.length + 1"></span> 个商标</span>
+        <div class="mark-subtotals">
+          <template x-for="(m, i) in savedMarks" :key="'st' + i">
+            <span class="ms"><b x-text="m.name || ('第' + (i + 1) + '标')"></b> ¥<span x-text="_markFee(m.goods)"></span></span>
+          </template>
+          <span class="ms"><b x-text="tmName || '当前标'"></b> ¥<span x-text="_markFee(selectedGoods)"></span></span>
+        </div>
+      </div>
+    </template>
     <div class="foot-total">
-      应付总额 <span class="amt">¥<span x-text="fee.total"></span></span>
+      应付总额 <span class="amt">¥<span x-text="savedMarks.length === 0 ? fee.total : totalFee"></span></span>
     </div>
     <button class="next-btn" @click="submitOrder()" :disabled="submitting" x-text="submitting ? '提交中...' : '下一步 →'"></button>
   </div>
@@ -588,6 +640,7 @@ function orderPage() {
     showTagHelp: false,
     _nonStdConfirmed: false,
     selectedGoods: [],  // [{code,name,category,similar_group}]
+    savedMarks: [],     // J1A-2b 已暂存商标 [{name,markType,desc,image,imageUrl,imageMeta,goods:[]}]
     batchInput: '',
     batchLoading: false,
     favoriteCats: [],   // 常用类别编号
@@ -1195,6 +1248,60 @@ function orderPage() {
               capacity: Math.max(10, catCount * included), total: total};
     },
 
+    _markFee(goods) {
+      var plan = this.planPrice(this.pkg);
+      var base = plan.base, included = plan.included || 10, extra = plan.extra;
+      var catMap = {};
+      (goods || []).forEach(function(g){ (catMap[g.category] = catMap[g.category] || []).push(g); });
+      var total = 0;
+      Object.keys(catMap).forEach(function(c){ var n = catMap[c].length; total += base + Math.max(0, n - included) * extra; });
+      return Math.round(total * 100) / 100;
+    },
+
+    _markCats(goods) {
+      var s = {};
+      (goods || []).forEach(function(g){ s[g.category] = true; });
+      return Object.keys(s).length;
+    },
+
+    _goodsToCategories(goods) {
+      var catMap = {};
+      (goods || []).forEach(function(g){ (catMap[g.category] = catMap[g.category] || []).push({code: g.code, name: g.name, similar_group: g.similar_group}); });
+      return Object.keys(catMap).map(function(cat){ return {category: parseInt(cat), goods: catMap[cat]}; });
+    },
+
+    get totalFee() {
+      if (this.savedMarks.length === 0) return this.fee.total;
+      var self = this;
+      var total = this._markFee(this.selectedGoods);
+      this.savedMarks.forEach(function(m){ total += self._markFee(m.goods); });
+      total = Math.round(total * 100) / 100;
+      if (this._feeOverride != null) total = this._feeOverride;
+      return total;
+    },
+
+    addMark() {
+      if (this.markType !== '图形' && !this.tmName.trim()) { this.toast = '请填写商标名称'; return; }
+      if (!this.image) { this.toast = '请先上传商标图样'; return; }
+      if (!this.selectedGoods.length) { this.toast = '请至少选择一个类别和商品'; return; }
+      var goods = JSON.parse(JSON.stringify(this.selectedGoods));
+      this.savedMarks.push({
+        name: this.tmName.trim(), markType: this.markType, desc: this.tmDesc.trim(),
+        image: this.image, imageUrl: this.imageUrl, imageMeta: this.imageMeta, goods: goods
+      });
+      this.tmName = ''; this.tmDesc = ''; this.image = ''; this.imageUrl = ''; this.imageMeta = '';
+      this.selectedGoods = []; this.textImgBBox = null; this.genError = ''; this._nonStdConfirmed = false; this._feeOverride = null;
+      var el = document.getElementById('tm-image-field');
+      if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+      this.showToast('已添加第 ' + this.savedMarks.length + ' 个商标，请继续填写下一个');
+    },
+
+    removeSavedMark(i) {
+      this.savedMarks.splice(i, 1);
+      this._feeOverride = null;
+      this.showToast('已删除，可继续编辑或提交');
+    },
+
     async uploadImage(e) {
       var file = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -1360,23 +1467,40 @@ function orderPage() {
         return;
       }
 
-      var catMap = {};
-      this.selectedGoods.forEach(function(g){
-        (catMap[g.category] = catMap[g.category] || []).push({code: g.code, name: g.name, similar_group: g.similar_group});
-      });
-      var categories = Object.keys(catMap).map(function(cat){ return {category: parseInt(cat), goods: catMap[cat]}; });
+      var isMulti = this.savedMarks.length > 0;
+      if (isMulti && !this.selectedGoods.length) {
+        this.toast = '请为当前商标至少选择一个类别和商品，或删除已添加的商标后再提交';
+        return;
+      }
+
+      var categories = this._goodsToCategories(this.selectedGoods);
 
       var payload = {
         trademark_name: this.tmName.trim(),
         mark_type: this.markType,
         trademark_desc: this.tmDesc.trim(),
         package: this.pkg,
-        fee_total: this.fee.total,
+        fee_total: isMulti ? this.totalFee : this.fee.total,
         image: this.image,
         contact_person: this.profile.contact_person || '',
         contact_phone: this.profile.contact_phone || '',
         categories: categories
       };
+
+      if (isMulti) {
+        var self = this;
+        var marksArr = this.savedMarks.map(function(m){
+          return {name: m.name, mark_type: m.markType, desc: m.desc, image: m.image,
+                  categories: self._goodsToCategories(m.goods)};
+        });
+        marksArr.push({name: this.tmName.trim(), mark_type: this.markType, desc: this.tmDesc.trim(),
+                       image: this.image, categories: categories});
+        payload.marks = marksArr;
+        // 兼容旧字段：首标值（最早暂存的标）
+        payload.trademark_name = marksArr[0].name;
+        payload.image = marksArr[0].image;
+        payload.categories = marksArr[0].categories;
+      }
 
       this.submitting = true;
       var r = await fetch('/trademark/api/portal/demand', {

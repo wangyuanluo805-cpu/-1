@@ -1,12 +1,12 @@
 {
   "files": {
-    "app.py": "32c153ae922286ae1b6af2c2bdc57e41",
+    "app.py": "2472bffbe8d462405daa50b403aa26b3",
     "auth.py": "81c54229626e63a4b7df99dd99c7f288",
     "models.py": "58e35e047d1eb43b1efec15a252e4999",
     "scripts/deploy_smoke.py": "56981fe5cfff0d8ee5fd57f15068300d",
     "templates/case_detail.html": "3ba57ed5015e32a9a49f2a33dee7203c",
     "templates/case_form.html": "4639fecb7c3801d5ccfabda757198b9f",
-    "templates/classify.html": "9a04fdc43dcaecc5e6a4ac86cb2facf5",
+    "templates/classify.html": "1def7056412b12c5ec87943e1a15a24c",
     "templates/confirm.html": "48e9c9c38466dcc7353e6c9acbf6b18e",
     "templates/customer_detail.html": "659bde7840100e5b08e484f39db10cfd",
     "templates/customer_home.html": "57de89c93aad59eaad70948f3e62b161",

@@ -2686,23 +2686,61 @@ def api_portal_demand():
     """提交客户自助需求单：存 cases（draft + source='client'）+ 类别 + 商品 + 套餐费用"""
     user = request.current_user
     data = request.get_json() or {}
-    trademark_name = (data.get('trademark_name') or '').strip()
-    mark_type = (data.get('mark_type') or '文字').strip()      # 文字/图形/文字及图形
-    if mark_type not in ('文字', '图形', '文字及图形'):
-        mark_type = '文字'
-    if mark_type != '图形' and not trademark_name:
-        return jsonify({'ok': False, 'error': '请填写商标名称'}), 400
-    trademark_desc = (data.get('trademark_desc') or '').strip()
     package = (data.get('package') or '普通').strip()           # 普通/无忧
     fee_total = data.get('fee_total')
-    image = (data.get('image') or '').strip()                   # 图样 URL（或旧版文件名）
-    categories = data.get('categories') or []
-    if not image:
-        return jsonify({'ok': False, 'error': '请先上传商标图样'}), 400
-    if not os.path.isfile(_image_filepath(image)):
-        return jsonify({'ok': False, 'error': '商标图样无效，请重新上传'}), 400
-    if not isinstance(categories, list) or not categories:
-        return jsonify({'ok': False, 'error': '请至少选择一个类别'}), 400
+
+    _ENUM_TYPES = ('文字', '图形', '文字及图形')
+
+    def _norm_mark(m, idx, strict):
+        """归一化并校验单个标；返回 (dict, None) 或 (None, 错误文案)。"""
+        name = (m.get('name') or m.get('trademark_name') or '').strip()
+        mtype = (m.get('mark_type') or '文字').strip()
+        if strict and mtype not in _ENUM_TYPES:
+            return None, '第%d个商标类型不合法' % (idx + 1)
+        if mtype not in _ENUM_TYPES:
+            mtype = '文字'                                       # 单标兼容：非法类型回落
+        if mtype != '图形' and not name:
+            return None, ('请填写商标名称' if idx == 0 else '第%d个商标请填写名称' % (idx + 1))
+        image = (m.get('image') or '').strip()
+        if not image:
+            return None, ('请先上传商标图样' if idx == 0 else '第%d个商标请上传图样' % (idx + 1))
+        if not os.path.isfile(_image_filepath(image)):
+            return None, ('商标图样无效，请重新上传' if idx == 0 else '第%d个商标图样无效' % (idx + 1))
+        cats = m.get('categories') or []
+        if not isinstance(cats, list) or not cats:
+            return None, ('请至少选择一个类别' if idx == 0 else '第%d个商标请至少选择一个类别' % (idx + 1))
+        return {'name': name, 'type': mtype, 'image': image,
+                'desc': (m.get('desc') or m.get('trademark_desc') or '').strip(),
+                'categories': cats}, None
+
+    marks_payload = data.get('marks') if isinstance(data.get('marks'), list) and len(data.get('marks')) > 0 else None
+    mark_defs = []
+    if marks_payload:
+        for i, m in enumerate(marks_payload):
+            if not isinstance(m, dict):
+                return jsonify({'ok': False, 'error': '第%d个商标数据格式错误' % (i + 1)}), 400
+            nd, err = _norm_mark(m, i, True)
+            if err:
+                return jsonify({'ok': False, 'error': err}), 400
+            mark_defs.append(nd)
+    else:
+        nd, err = _norm_mark({
+            'name': data.get('trademark_name'),
+            'mark_type': data.get('mark_type'),
+            'image': data.get('image'),
+            'desc': data.get('trademark_desc'),
+            'categories': data.get('categories'),
+        }, 0, False)
+        if err:
+            return jsonify({'ok': False, 'error': err}), 400
+        mark_defs.append(nd)
+
+    # 首标值写入 cases（向后兼容旧字段读取）
+    first = mark_defs[0]
+    trademark_name = first['name']
+    mark_type = first['type']
+    image = first['image']
+    trademark_desc = first['desc']
 
     db = get_db()
     # 关联客户档案，并按档案带出申请人信息
@@ -2744,37 +2782,54 @@ def api_portal_demand():
     )
     case_id = cur.lastrowid
 
-    _pmid = _primary_mark_id(db, case_id)
+    # 逐标写入（单标即 1 轮，输出与原逻辑一致）
     item_order = 0
-    for c in categories:
-        if not isinstance(c, dict):
-            continue
-        cat = c.get('category')
-        if cat is None:
-            continue
-        db.execute(
-            "INSERT OR IGNORE INTO case_categories (case_id, mark_id, category) VALUES (?,?,?)",
-            (case_id, _pmid, cat)
-        )
-        goods = c.get('goods') or []
-        if isinstance(goods, list):
-            for g in goods:
-                if not isinstance(g, dict):
-                    continue
-                db.execute(
-                    "INSERT INTO case_items (case_id, mark_id, goods_code, goods_name, category, similar_group, sort_order) "
-                    "VALUES (?,?,?,?,?,?,?)",
-                    (case_id, _pmid, (g.get('code') or '').strip(), (g.get('name') or '').strip(),
-                     cat, (g.get('similar_group') or '').strip(), item_order)
-                )
-                item_order += 1
+    per_mark_counts = []          # [(mark_id, {category: 项数}), ...]
+    for sort_i, md in enumerate(mark_defs):
+        cur_m = db.execute(
+            "INSERT INTO case_marks (case_id, trademark_name, mark_type, trademark_image, sort_order) "
+            "VALUES (?,?,?,?,?)",
+            (case_id, md['name'], md['type'], md['image'], sort_i))
+        mid = cur_m.lastrowid
+        m_counts = {}
+        for c in md['categories']:
+            if not isinstance(c, dict):
+                continue
+            cat = c.get('category')
+            if cat is None:
+                continue
+            db.execute(
+                "INSERT OR IGNORE INTO case_categories (case_id, mark_id, category) VALUES (?,?,?)",
+                (case_id, mid, cat)
+            )
+            goods = c.get('goods') or []
+            if isinstance(goods, list):
+                for g in goods:
+                    if not isinstance(g, dict):
+                        continue
+                    db.execute(
+                        "INSERT INTO case_items (case_id, mark_id, goods_code, goods_name, category, similar_group, sort_order) "
+                        "VALUES (?,?,?,?,?,?,?)",
+                        (case_id, mid, (g.get('code') or '').strip(), (g.get('name') or '').strip(),
+                         cat, (g.get('similar_group') or '').strip(), item_order)
+                    )
+                    item_order += 1
+                    m_counts[cat] = m_counts.get(cat, 0) + 1
+        per_mark_counts.append((mid, m_counts))
 
     # 客户下单：57ZF 以 case_items 实库数据强制复算，前端值仅用于比对
-    _fee_rows = db.execute(
-        "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? GROUP BY category",
-        (case_id,)).fetchall()
-    cat_counts = {r['category']: r['c'] for r in _fee_rows}
-    server_total = _calc_fee(package, cat_counts)
+    if len(mark_defs) == 1:
+        _fee_rows = db.execute(
+            "SELECT category, COUNT(*) c FROM case_items WHERE case_id=? GROUP BY category",
+            (case_id,)).fetchall()
+        cat_counts = {r['category']: r['c'] for r in _fee_rows}
+        server_total = _calc_fee(package, cat_counts)
+    else:
+        server_total = round(sum(_calc_fee(package, mc) for _mid, mc in per_mark_counts), 2)
+        cat_counts = {}
+        for _mid, mc in per_mark_counts:
+            for _k, _v in mc.items():
+                cat_counts[_k] = cat_counts.get(_k, 0) + _v
     try:
         client_total = float(fee_total) if fee_total not in (None, '') else None
     except (TypeError, ValueError):
@@ -2801,8 +2856,12 @@ def api_portal_demand():
                    cat_count=_payload_cat_count, item_count=item_order)
 
     # 56C1 双写：案件照旧生成，额外留一条待接单订单（同一事务，不改动上面任何建单逻辑）
-    cat_list = ','.join(str(c.get('category')) for c in categories
-                        if isinstance(c, dict) and c.get('category') is not None)
+    _all_cats = []
+    for md in mark_defs:
+        for c in md['categories']:
+            if isinstance(c, dict) and c.get('category') is not None:
+                _all_cats.append(str(c.get('category')))
+    cat_list = ','.join(_all_cats)
     order_subject = trademark_name or ('（图形商标）' if mark_type == '图形' else '')
     db.execute(
         "INSERT INTO orders (order_no, customer_id, case_id, case_type, subject, categories, "
