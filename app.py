@@ -1119,7 +1119,22 @@ def case_detail(case_id):
         "reject_reason, operator FROM payments WHERE case_id=? ORDER BY created_at DESC, id DESC",
         (case_id,)
     ).fetchall()
+    marks_rows = db.execute(
+        "SELECT m.id, m.trademark_name, m.mark_type, m.trademark_image, m.sort_order, "
+        "  (SELECT COUNT(DISTINCT cc.category) FROM case_categories cc "
+        "     WHERE cc.case_id=m.case_id AND cc.mark_id=m.id) AS cat_count, "
+        "  (SELECT COUNT(*) FROM case_items ci "
+        "     WHERE ci.case_id=m.case_id AND ci.mark_id=m.id) AS item_count "
+        "FROM case_marks m WHERE m.case_id=? ORDER BY m.sort_order, m.id", (case_id,)
+    ).fetchall()
     db.close()
+    marks = []
+    for _m in marks_rows:
+        _d = dict(_m)
+        _img = _d.get('trademark_image') or ''
+        _d['image_url'] = ((_img if _img.startswith('/') else '/trademark/uploads/' + _img)
+                           if _img else '')
+        marks.append(_d)
     payments = []
     for p in pay_rows:
         d = dict(p)
@@ -1161,7 +1176,7 @@ def case_detail(case_id):
                            display_status=display_status,
                            created_at_local=to_local_str(case.get('created_at')),
                            payments=payments, pay_summary=pay_summary,
-                           user=user)
+                           marks=marks, user=user)
 
 
 @app.route('/trademark/api/case/<int:case_id>/goods-import-xlsx')
