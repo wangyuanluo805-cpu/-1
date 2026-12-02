@@ -84,7 +84,7 @@ td.num,th.num{text-align:right;white-space:nowrap;}
   <main class="wrap">
 
     <section class="head">
-      <h1>{{ case.trademark_name or '未命名商标' }}</h1>
+      <h1>{% if mark_count and mark_count >= 2 %}{{ first_mark_name or '（图形商标）' }} 等 {{ mark_count }} 个商标{% else %}{{ case.trademark_name or '未命名商标' }}{% endif %}</h1>
       <div class="sub">
         <span>案件编号：{{ case.case_no or '—' }}</span>
         <span>申请人：{{ case.applicant_name or '—' }}</span>

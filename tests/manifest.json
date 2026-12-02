@@ -1,6 +1,6 @@
 {
   "files": {
-    "app.py": "0fe8db34dc8adb368a05c04b75672a40",
+    "app.py": "84c7d852b830655a940b646eb37fd2b3",
     "auth.py": "81c54229626e63a4b7df99dd99c7f288",
     "models.py": "58e35e047d1eb43b1efec15a252e4999",
     "scripts/deploy_smoke.py": "56981fe5cfff0d8ee5fd57f15068300d",
@@ -10,7 +10,7 @@
     "templates/confirm.html": "48e9c9c38466dcc7353e6c9acbf6b18e",
     "templates/customer_detail.html": "659bde7840100e5b08e484f39db10cfd",
     "templates/customer_home.html": "57de89c93aad59eaad70948f3e62b161",
-    "templates/index.html": "751ac1433716dbcef4872a547a03fc68",
+    "templates/index.html": "fe60f0e25afdc44bc867bf976b24dfae",
     "templates/login.html": "c97ac9b35c2acba5add68b6c5c8fcad5"
   }
 }

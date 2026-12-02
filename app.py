@@ -2511,7 +2511,13 @@ def customer_bill(case_id):
         "FROM payments WHERE case_id=? ORDER BY created_at DESC, id DESC", (case_id,)
     ).fetchall()
     cfg = db.execute("SELECT * FROM payment_config WHERE id=1").fetchone()
+    mark_rows = db.execute(
+        "SELECT trademark_name FROM case_marks WHERE case_id=? ORDER BY sort_order, id", (case_id,)
+    ).fetchall()
     db.close()
+    mark_names = [r['trademark_name'] for r in mark_rows]
+    mark_count = len(mark_names)
+    first_mark_name = mark_names[0] if mark_names else ''
     payments = []
     for p in pay_rows:
         d = dict(p)
@@ -2524,6 +2530,7 @@ def customer_bill(case_id):
                            due=round(due, 2), paid=round(paid, 2),
                            unpaid=round(max(due - paid, 0), 2),
                            pending_amount=round(pend_amt, 2), pending_count=pend_cnt,
+                           mark_count=mark_count, first_mark_name=first_mark_name,
                            payments=payments, config=config, user=user)
 
 

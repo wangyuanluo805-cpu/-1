@@ -564,7 +564,7 @@
                 <template x-for="c in filteredRecentCases()" :key="c.id">
                   <tr style="cursor:pointer" @click="openCase(c.id)">
                     <td><span class="case-no" x-text="c.case_no"></span></td>
-                    <td><span class="font-medium" x-text="maskApplicant(c)||c.trademark_name||''"></span><br><span style="color:#4B5563;font-size:0.8rem" x-text="c.trademark_name&&maskApplicant(c)?c.trademark_name:''"></span></td>
+                    <td><span class="font-medium" x-text="maskApplicant(c)||markLabel(c)"></span><br><span style="color:#4B5563;font-size:0.8rem" x-text="c.trademark_name&&maskApplicant(c)?markLabel(c):''"></span></td>
                     <td><span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']"></span></td>
                     <td><span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'"></span></td>
                     <td style="font-size:0.8rem"><span x-text="c.categories||'未分类'" :style="c.categories?'':'color:#4B5563'"></span></td>
@@ -590,9 +590,9 @@
                   </div>
                   <span :class="c.status==='confirmed'?'status-confirmed':'status-draft'" x-text="c.status==='confirmed'?'已确认':'草稿'" style="font-size:11px"></span>
                 </div>
-                <div style="margin:6px 0;font-size:14px;font-weight:500;line-height:1.3" x-text="maskApplicant(c)||c.trademark_name||''"></div>
+                <div style="margin:6px 0;font-size:14px;font-weight:500;line-height:1.3" x-text="maskApplicant(c)||markLabel(c)"></div>
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ui-sub)">
-                  <span x-text="c.trademark_name&&maskApplicant(c)?c.trademark_name:''" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%"></span>
+                  <span x-text="c.trademark_name&&maskApplicant(c)?markLabel(c):''" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%"></span>
                   <span x-text="(c.categories||'未分类')+' · '+(c.item_count||0)+'项 · '+tzMDshort(c.created_at)"></span>
                 </div>
               </div>
@@ -715,7 +715,7 @@
                 <td x-show="isAdmin" x-text="c.owner_name||'-'" style="color:#4B5563;font-size:0.8rem"></td>
                 <td>
                   <div class="font-medium" x-text="maskApplicant(c)||'-'"></div>
-                  <div style="color:#4B5563;font-size:0.8rem" x-text="c.trademark_name||'-'"></div>
+                  <div style="color:#4B5563;font-size:0.8rem" x-text="markLabel(c)"></div>
                 </td>
                 <td x-text="c.categories||'-'" style="font-size:0.8rem"></td>
                 <td><span class="case-st" :class="statusCls(c.status)" x-text="statusLabel(c.status)"></span></td>
@@ -743,7 +743,7 @@
           <template x-for="c in pagedCases" :key="'cc'+c.id">
             <div class="case-card">
               <div class="cc-top"><span class="case-no" x-text="c.case_no"></span><span class="case-st" :class="statusCls(c.status)" x-text="statusLabel(c.status)"></span></div>
-              <div class="cc-meta"><span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']"></span><span x-text="maskApplicant(c)||'-'"></span><span x-text="c.trademark_name||'-'"></span></div>
+              <div class="cc-meta"><span :class="({new:'tag-new',renewal:'tag-renewal',change:'tag-change',transfer:'tag-transfer'})[c.case_type||'new']" x-text="({new:'新申请',renewal:'续展',change:'变更',transfer:'转让'})[c.case_type||'new']"></span><span x-text="maskApplicant(c)||'-'"></span><span x-text="markLabel(c)"></span></div>
               <div x-show="c.monitor_origin==='monitor_cleared'" style="font-size:0.75rem;color:#4B5563;margin:2px 0">来源监控已删除</div>
               <div x-show="c.case_type==='renewal' && !c.renewal_monitor_id && c.monitor_origin!=='monitor_cleared'" style="font-size:0.75rem;color:#4B5563;margin:2px 0">手动创建</div>
               <div class="cc-cat"><span x-text="c.categories||'-'"></span><span x-text="c.item_count+' 项'"></span></div>
@@ -1886,6 +1886,12 @@ function workbench() {
       }
       if (t === '个人' || t === '自然人') return this.maskId(name);
       return name;
+    },
+
+    markLabel(c) {
+      var base = (c && (c.first_mark_name || c.trademark_name)) || '-';
+      var n = (c && c.mark_count) ? c.mark_count : 0;
+      return base + (n > 1 ? ' +' + (n - 1) : '');
     },
 
     creditDisplay(c) {
