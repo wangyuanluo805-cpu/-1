@@ -539,7 +539,7 @@ def _primary_mark_id(db, case_id, create_if_missing=True):
     cur = db.execute(
         "INSERT INTO case_marks (case_id, trademark_name, mark_type, trademark_image, sort_order) "
         "VALUES (?,?,?,?,0)",
-        (case_id, c['trademark_name'] or '', c['trademark_type'] or '', c['trademark_image'] or ''))
+        (case_id, c['trademark_name'] or '', '', c['trademark_image'] or ''))
     return cur.lastrowid
 
 
@@ -1689,7 +1689,7 @@ def api_case_save():
                     continue
                 mark_defs.append({
                     'name': (m.get('name') or m.get('trademark_name') or ''),
-                    'mark_type': (m.get('mark_type') or m.get('trademark_type') or ''),
+                    'mark_type': m.get('mark_type'),
                     'image': (m.get('image') or m.get('trademark_image') or ''),
                     'sort_order': i,
                     'categories': m.get('categories') if isinstance(m.get('categories'), list) else None,
@@ -1698,7 +1698,7 @@ def api_case_save():
         elif not case_id:
             mark_defs = [{
                 'name': values.get('trademark_name', '') or '',
-                'mark_type': values.get('trademark_type', '') or '',
+                'mark_type': '',
                 'image': values.get('trademark_image', '') or '',
                 'sort_order': 0,
                 'categories': data.get('categories') if isinstance(data.get('categories'), list) else None,
