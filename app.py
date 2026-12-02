@@ -1086,7 +1086,19 @@ def case_detail(case_id):
     cats = db.execute(
         "SELECT category FROM case_categories WHERE case_id=? ORDER BY category", (case_id,)
     ).fetchall()
-    case['categories'] = [c['category'] for c in cats]
+    orig_cats = [c['category'] for c in cats]
+    case['categories'] = orig_cats
+    if not case['categories']:
+        # 续展聚合案类别在 case_registrations（case_categories 为空）→ 回落展示
+        _reg_cats = set()
+        for _r in db.execute(
+                "SELECT DISTINCT category FROM case_registrations "
+                "WHERE case_id=? AND category!=''", (case_id,)).fetchall():
+            for _part in (_r['category'] or '').replace('，', ',').replace('、', ',').split(','):
+                _part = _part.strip()
+                if _part.isdigit():
+                    _reg_cats.add(int(_part))
+        case['categories'] = sorted(_reg_cats)
     order_row = db.execute(
         "SELECT id, order_no, status, assignee, accepted_at, seen_at FROM orders "
         "WHERE case_id=? ORDER BY id DESC LIMIT 1", (case_id,)
@@ -1097,7 +1109,7 @@ def case_detail(case_id):
         (case_id,)
     ).fetchall()
     item_groups = []
-    for cat in case['categories']:
+    for cat in orig_cats:
         item_groups.append({
             'category': cat,
             'goods': [r['goods_name'] for r in rows if str(r['category']) == str(cat)]
@@ -1121,8 +1133,10 @@ def case_detail(case_id):
     ).fetchall()
     marks_rows = db.execute(
         "SELECT m.id, m.trademark_name, m.mark_type, m.trademark_image, m.sort_order, "
-        "  (SELECT COUNT(DISTINCT cc.category) FROM case_categories cc "
-        "     WHERE cc.case_id=m.case_id AND cc.mark_id=m.id) AS cat_count, "
+        "  COALESCE(NULLIF((SELECT COUNT(DISTINCT cc.category) FROM case_categories cc "
+        "     WHERE cc.case_id=m.case_id AND cc.mark_id=m.id),0), "
+        "    (SELECT COUNT(DISTINCT cr.category) FROM case_registrations cr "
+        "     WHERE cr.case_id=m.case_id AND cr.mark_id=m.id AND cr.category!='')) AS cat_count, "
         "  (SELECT COUNT(*) FROM case_items ci "
         "     WHERE ci.case_id=m.case_id AND ci.mark_id=m.id) AS item_count "
         "FROM case_marks m WHERE m.case_id=? ORDER BY m.sort_order, m.id", (case_id,)
